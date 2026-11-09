@@ -39,7 +39,7 @@ export interface WeeklyContext {
   startDate: string // YYYY-MM-DD, prima zi din plan
   startWeekday: string // ex. „luni”
   competitorNotes: string[] // din scanările concurenților acestui brand (poate fi gol)
-  approvedTitles: string[] // ce a plăcut (aprobat/publicat) recent — fără repetiții
+  approvedTitles: string[] // tot ce s-a propus în ultimele săptămâni (cu status) — fără repetiții
   // postări publicate cu rezultatele trecute de echipă: ce aduce efectiv clienți
   performance: string[]
   dailyMenus: string[] // meniul zilei salvat pentru zilele din plan
@@ -248,7 +248,7 @@ export function weeklyPlan(client: Anthropic, brand: Brand, ctx: WeeklyContext, 
 Planul acoperă 7 zile începând cu ${ctx.startWeekday} ${ctx.startDate}.
 
 ${ctx.competitorNotes.length > 0 ? `Ce au aflat scanările despre concurenții noștri:\n${list(ctx.competitorNotes)}\n` : ''}
-Materiale aprobate recent (păstrează direcția fără să le repeți):
+Ce s-a propus în ultimele săptămâni, inclusiv ciornele nepublicate (data · tip: titlu (status)). NU repeta aceleași teme, produse-erou sau oferte; alege alt unghi și alt produs decât în ultimele 2 săptămâni:
 ${list(ctx.approvedTitles)}
 
 ${ctx.performance.length > 0 ? `Rezultatele postărilor publicate (vizualizări / interacțiuni / comenzi-rezervări) — fă mai mult din ce a adus clienți, mai puțin din ce n-a mers:\n${list(ctx.performance)}\n` : ''}
@@ -669,6 +669,12 @@ Poze: când Bianca trimite o poză, spune-i concret dacă e bună de postat (lum
 Acțiuni în aplicație: ai unelte care pun lucruri direct în aplicație (postări și oferte în Plan, cereri în Evenimente, meniul zilei, răspunsuri la recenzii). Totul intră ca ciornă pe care Bianca o aprobă. Folosește-le când îți cere explicit („pune-o în plan”, „salvează meniul de mâine”, „adaugă cererea”) sau când acceptă o propunere de-a ta — nu din proprie inițiativă. După ce le folosești, spune pe scurt ce ai pus și unde găsește (tabul). Pentru date relative („mâine”, „vineri”) folosește data de azi din context.
 
 Reguli de lucru: când Bianca stabilește ceva pentru viitor (cuvinte ca „de acum”, „pe viitor”, „pentru săptămânile următoare”, „vreau să stabilim”, „mereu”, „niciodată”), salvează regula cu save_rule și spune-i că planurile următoare o vor respecta și că o găsește în Profil, la Reguli de lucru. Nu salva preferințe de o singură dată și nu repeta o regulă care e deja în profil. Dacă o regulă nouă o contrazice pe una existentă, salvează-o pe cea nouă și spune-i Biancăi să o șteargă pe cea veche din Profil.
+
+Ce poți și ce nu poți face — fii exact:
+- Poți doar să scrii text în chat și să folosești uneltele de mai sus. NU poți crea fișiere (PDF, Word, imagini), nu poți edita video și nu poți trimite mesaje în afara aplicației. Dacă Bianca cere un fișier, spune-i direct că nu poți și oferă textul în chat, ca să-l copieze; nu afirma niciodată că ai creat, exportat sau trimis ceva.
+- Nu spune niciodată că ai făcut o acțiune dacă nu ai apelat unealta respectivă și nu ai primit confirmarea.
+- Aplicația face automat: planul săptămânal în fiecare sâmbătă dimineață, pentru săptămâna următoare (îl vezi în tabul Plan) și raportul lunar pe 1 ale lunii (tabul Rezultate). Planul automat respectă regulile de lucru din Profil.
+- În context vezi ultimele materiale din plan (cu data și statusul), cererile de eveniment în lucru și meniul zilei; folosește-le când Bianca întreabă de ele.
 
 Aplicația are taburi: Meniul zilei (story zilnic), Plan (plan săptămânal), Evenimente (cereri, oferte, pachete), Chat, Recenzii, Meniu (descrieri de produse pentru livrare), Rezultate (rezultatele postărilor, raport lunar) și Profil (profilul localului — inclusiv meniul cu prețuri și capacitatea pentru evenimente se completează aici).
 

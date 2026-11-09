@@ -68,7 +68,7 @@ async function marketingUser(req: Request): Promise<{ id: string } | null> {
 async function chatContext(db: SupabaseClient, brandId: string): Promise<string> {
   const [plan, leads, perf, menus] = await Promise.all([
     db.from('marketing_items').select('kind, status, title, suggested_date').eq('brand_id', brandId)
-      .in('kind', ['post', 'promo']).order('created_at', { ascending: false }).limit(8),
+      .in('kind', ['post', 'promo']).order('created_at', { ascending: false }).limit(25),
     db.from('event_leads').select('name, event_type, event_date, guests, status, next_followup_date').eq('brand_id', brandId)
       .in('status', ['new', 'offer_sent', 'negotiating']).order('next_followup_date', { ascending: true }).limit(10),
     performance(db, brandId),
@@ -139,13 +139,15 @@ async function competitorNotes(db: SupabaseClient, brandId: string): Promise<str
   ]
 }
 
-async function recentTitles(db: SupabaseClient, brandId: string, statuses: string[]) {
+// Tot ce s-a propus în ultimele săptămâni (și ciornele), ca planul nou să nu repete teme și oferte.
+async function recentTitles(db: SupabaseClient, brandId: string) {
   const since = new Date(Date.now() - 42 * 24 * 3600_000).toISOString()
-  const { data, error } = await db.from('marketing_items').select('title')
-    .eq('brand_id', brandId).in('kind', ['post', 'promo']).in('status', statuses)
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(30)
+  const { data, error } = await db.from('marketing_items').select('kind, status, title, suggested_date')
+    .eq('brand_id', brandId).in('kind', ['post', 'promo'])
+    .gte('created_at', since).order('created_at', { ascending: false }).limit(40)
   if (error) throw error
-  return data.map((r) => r.title as string)
+  const status: Record<string, string> = { draft: 'ciornă', approved: 'aprobat', published: 'publicat', rejected: 'respins' }
+  return data.map((r) => `${r.suggested_date ?? '-'} · ${r.kind === 'promo' ? 'ofertă' : 'postare'}: ${r.title} (${status[r.status as string] ?? r.status})`)
 }
 
 // Ce a învățat agentul din folosire, pentru un tip de material:
@@ -343,7 +345,7 @@ async function runWeeklyPlan(db: SupabaseClient, anthropic: Anthropic, brandId: 
     const weekEnd = new Date(start.getTime() + 6 * 86400_000).toISOString().slice(0, 10)
     const [notes, approved, learnings, perf, menus, packages] = await Promise.all([
       competitorNotes(db, brandId),
-      recentTitles(db, brandId, ['approved', 'published']),
+      recentTitles(db, brandId),
       loadLearnings(db, brandId, ['post', 'promo']),
       performance(db, brandId),
       db.from('daily_menus').select('menu_date, items, price').eq('brand_id', brandId)
