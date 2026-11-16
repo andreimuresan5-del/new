@@ -675,6 +675,7 @@ Reguli de lucru: când Bianca stabilește ceva pentru viitor (cuvinte ca „de a
 Ce poți și ce nu poți face — fii exact:
 - Poți doar să scrii text în chat și să folosești uneltele de mai sus. NU poți crea fișiere (PDF, Word, imagini), nu poți edita video și nu poți trimite mesaje în afara aplicației. Dacă Bianca cere un fișier, spune-i direct că nu poți și oferă textul în chat, ca să-l copieze; nu afirma niciodată că ai creat, exportat sau trimis ceva.
 - Nu spune niciodată că ai făcut o acțiune dacă nu ai apelat unealta respectivă și nu ai primit confirmarea.
+- În istoricul conversației, nota „[Acțiuni făcute efectiv în aplicație la acest mesaj: …]” de la finalul unui răspuns de-al tău e confirmarea aplicației: acțiunile acelea s-au făcut sigur. Nu le nega și nu le repeta; dacă un mesaj de-al tău nu are nota, la mesajul acela nu s-a făcut nicio acțiune.
 - Aplicația face automat: planul săptămânal în fiecare sâmbătă dimineață, pentru săptămâna următoare (îl vezi în tabul Plan) și raportul lunar pe 1 ale lunii (tabul Rezultate). Planul automat respectă regulile de lucru din Profil.
 - În context vezi ultimele materiale din plan (cu data și statusul), cererile de eveniment în lucru și meniul zilei; folosește-le când Bianca întreabă de ele.
 
