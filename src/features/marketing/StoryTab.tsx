@@ -12,33 +12,54 @@ const STYLES: { key: StoryStyle; label: string }[] = [
 ]
 
 // Meniul zilei Astur: o ciorbă, o supă cremă și 3 feluri principale la alegere.
-// În DB se salvează ca text pe linii „Ciorbă: …”, ușor de citit și pentru agent.
+// Fiecare fel principal are prețul lui; ciorba sau supa cremă sunt incluse.
+// În DB se salvează ca text pe linii („Fel principal: Ceafă de porc — 35 lei”), ușor de citit și pentru agent.
+interface Main {
+  name: string
+  price: string
+}
 interface MenuFields {
   ciorba: string
   supa: string
-  mains: [string, string, string]
+  mains: [Main, Main, Main]
 }
-const EMPTY: MenuFields = { ciorba: '', supa: '', mains: ['', '', ''] }
+const emptyMain = (): Main => ({ name: '', price: '' })
+const EMPTY: MenuFields = { ciorba: '', supa: '', mains: [emptyMain(), emptyMain(), emptyMain()] }
 const PREFIX = { ciorba: 'Ciorbă: ', supa: 'Supă cremă: ', main: 'Fel principal: ' }
+const INCLUDED_NOTE = 'Ciorba sau supa cremă incluse la orice fel principal'
+
+// „Ceafă de porc - 35 lei” → nume + preț (acceptă și „35”, „35 ei”, „35lei”)
+function splitMain(text: string): Main {
+  const m = text.trim().match(/^(.*?)\s*[—–-]\s*(\d+(?:[.,]\d+)?)\s*(?:lei|ei)?\.?$/i)
+  return m ? { name: m[1].trim(), price: m[2] } : { name: text.trim(), price: '' }
+}
+
+const priceText = (p: string) => (/^\d+([.,]\d+)?$/.test(p.trim()) ? `${p.trim()} lei` : p.trim())
 
 function serialize(m: MenuFields): string {
   return [
     m.ciorba.trim() && PREFIX.ciorba + m.ciorba.trim(),
     m.supa.trim() && PREFIX.supa + m.supa.trim(),
-    ...m.mains.map((x) => x.trim() && PREFIX.main + x.trim()),
+    ...m.mains.map((x) => x.name.trim() && PREFIX.main + x.name.trim() + (x.price.trim() ? ` — ${priceText(x.price)}` : '')),
   ].filter(Boolean).join('\n')
 }
 
 function parse(text: string | undefined): MenuFields {
-  const m: MenuFields = { ciorba: '', supa: '', mains: ['', '', ''] }
-  const mains: string[] = []
+  const m: MenuFields = { ciorba: '', supa: '', mains: [emptyMain(), emptyMain(), emptyMain()] }
+  const mains: Main[] = []
   for (const line of (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)) {
     if (line.startsWith(PREFIX.ciorba)) m.ciorba = line.slice(PREFIX.ciorba.length)
     else if (line.startsWith(PREFIX.supa)) m.supa = line.slice(PREFIX.supa.length)
-    else mains.push(line.startsWith(PREFIX.main) ? line.slice(PREFIX.main.length) : line)
+    else mains.push(splitMain(line.startsWith(PREFIX.main) ? line.slice(PREFIX.main.length) : line))
   }
   mains.slice(0, 3).forEach((x, i) => (m.mains[i] = x))
   return m
+}
+
+// ciornele vechi din telefon au felurile principale ca text simplu
+function normalize(menu: MenuFields | { ciorba: string; supa: string; mains: (string | Main)[] }): MenuFields {
+  const mains = menu.mains.map((x) => (typeof x === 'string' ? splitMain(x) : x))
+  return { ciorba: menu.ciorba, supa: menu.supa, mains: [mains[0] ?? emptyMain(), mains[1] ?? emptyMain(), mains[2] ?? emptyMain()] }
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -74,7 +95,9 @@ function loadImage(src: string, crossOrigin: boolean): Promise<HTMLImageElement>
 export function StoryTab({ brand }: { brand: Brand }) {
   const days = useMemo(workweek, [])
   const todayIso = iso(new Date())
-  const { data: menus } = useDailyMenus(brand.id, days[0], days[4])
+  // și ultimele 2 săptămâni, ca să preluăm meniul din aceeași zi a săptămânii trecute (nu meniuri vechi)
+  const historyFrom = useMemo(() => { const d = new Date(`${days[0]}T12:00:00`); d.setDate(d.getDate() - 14); return iso(d) }, [days])
+  const { data: menus } = useDailyMenus(brand.id, historyFrom, days[4])
   const saveMenu = useSaveDailyMenu()
   const headlines = useStoryHeadlines()
   const uploadLogo = useUploadLogo()
@@ -100,9 +123,16 @@ export function StoryTab({ brand }: { brand: Brand }) {
   const ready = menus !== undefined
   const loadedKey = `${draftKey}:${ready}`
   const [loaded, setLoaded] = useState<string | null>(null)
+  const [fromTemplate, setFromTemplate] = useState<string | null>(null)
   useEffect(() => {
     const draft = readDraft<{ menu: MenuFields; price: string; headline: string }>(draftKey)
-    setMenu(draft?.menu ?? parse(saved?.items))
+    // meniul se repetă de la o săptămână la alta: o zi goală pornește de la aceeași zi din săptămâna trecută
+    const weekday = new Date(`${date}T12:00:00`).getDay()
+    const template = !draft && !saved
+      ? [...(menus ?? [])].reverse().find((m) => m.menu_date < date && new Date(`${m.menu_date}T12:00:00`).getDay() === weekday)
+      : undefined
+    setFromTemplate(template?.menu_date ?? null)
+    setMenu(draft?.menu ? normalize(draft.menu) : parse(saved?.items ?? template?.items))
     setPrice(draft?.price ?? saved?.price ?? '')
     setHeadline(draft?.headline ?? saved?.headline ?? '')
     setLoaded(loadedKey)
@@ -144,7 +174,8 @@ export function StoryTab({ brand }: { brand: Brand }) {
   }, [brand.logo_dark_url])
 
   const itemsText = serialize(menu)
-  const mains = menu.mains.map((x) => x.trim()).filter(Boolean)
+  const mains = menu.mains.filter((x) => x.name.trim()).map((x) => ({ text: x.name.trim(), price: x.price.trim() || null }))
+  const perItemPrices = mains.some((x) => x.price)
   const hasMenu = !!(menu.ciorba.trim() || menu.supa.trim() || mains.length)
   const sections = hasMenu
     ? [
@@ -172,7 +203,9 @@ export function StoryTab({ brand }: { brand: Brand }) {
       hours: HOURS,
       headline: headline || null,
       sections,
-      price: price || null,
+      // cu prețuri pe fiecare fel, prețul unic dispare și apare mențiunea că supa e inclusă
+      price: perItemPrices ? null : price || null,
+      note: perItemPrices ? INCLUDED_NOTE : null,
       delivery: delivery ? 'Livrare prin Glovo · Wolt' : null,
       logo,
       logoDark,
@@ -241,19 +274,37 @@ export function StoryTab({ brand }: { brand: Brand }) {
         <input value={menu.ciorba} onChange={(e) => setMenu({ ...menu, ciorba: e.target.value })} placeholder="Ciorba (ex. Ciorbă de perișoare)" className={inputClass} />
         <input value={menu.supa} onChange={(e) => setMenu({ ...menu, supa: e.target.value })} placeholder="Supa cremă (ex. Supă cremă de dovleac)" className={inputClass} />
         {menu.mains.map((m, i) => (
-          <input
-            key={i}
-            value={m}
-            onChange={(e) => {
-              const next = [...menu.mains] as MenuFields['mains']
-              next[i] = e.target.value
-              setMenu({ ...menu, mains: next })
-            }}
-            placeholder={`Fel principal ${i + 1}`}
-            className={inputClass}
-          />
+          <div key={i} className="flex gap-2">
+            <input
+              value={m.name}
+              onChange={(e) => {
+                const next = [...menu.mains] as MenuFields['mains']
+                next[i] = { ...m, name: e.target.value }
+                setMenu({ ...menu, mains: next })
+              }}
+              placeholder={`Fel principal ${i + 1}`}
+              className={`${inputClass.replace("w-full ", "")} min-w-0 flex-1`}
+            />
+            <input
+              value={m.price}
+              inputMode="numeric"
+              onChange={(e) => {
+                const next = [...menu.mains] as MenuFields['mains']
+                next[i] = { ...m, price: e.target.value }
+                setMenu({ ...menu, mains: next })
+              }}
+              placeholder="lei"
+              aria-label={`Preț fel principal ${i + 1}`}
+              className={`${inputClass.replace("w-full ", "")} w-20`}
+            />
+          </div>
         ))}
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Preț meniu (ex. 39 lei) — opțional" className={inputClass} />
+        <p className="text-xs text-gray-500">Ciorba sau supa cremă sunt incluse la orice fel principal.</p>
+        {fromTemplate && (
+          <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            Preluat din {dateLabel(fromTemplate)}. Verifică și schimbă ce e diferit azi.
+          </p>
+        )}
         <div className="flex gap-2">
           <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Titlu (opțional)" className={inputClass} />
           <button

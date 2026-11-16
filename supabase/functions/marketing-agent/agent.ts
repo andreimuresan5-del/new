@@ -584,6 +584,8 @@ export interface ChatTurn {
   // doar la mesajul curent: poza trimisă (base64), ca să nu plătim din nou pentru poze vechi
   image?: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string }
   hadImage?: boolean
+  // ce a făcut agentul efectiv în aplicație la mesajul acela (ca să nu nege sau să repete acțiuni)
+  actions?: { tool: string; summary: string }[]
 }
 
 // Ce poate face agentul direct în aplicație. Totul intră ca ciornă; echipa aprobă.
@@ -639,8 +641,8 @@ const CHAT_TOOLS: Anthropic.Tool[] = [
     menu_date: { type: 'string', description: 'YYYY-MM-DD' },
     ciorba: optional('string'),
     supa: optional('string'),
-    mains: { type: 'array', items: { type: 'string' }, description: 'Felurile principale (max 3)' },
-    price: optional('string', 'ex. 39 lei'),
+    mains: { type: 'array', items: { type: 'string' }, description: 'Felurile principale (max 3), fiecare cu prețul lui la final, ex. „Ceafă de porc la grătar cu cartofi — 35 lei”' },
+    price: optional('string', 'Doar dacă meniul are un preț unic; de regulă lasă gol, prețul e la fiecare fel principal'),
   }, ['menu_date', 'mains']),
   tool('save_rule', 'Salvează în profil o regulă de lucru pe termen lung stabilită de Bianca (ex. câte postări pe săptămână, pe ce canale, ce produse promovăm, ce evităm). Planurile viitoare o vor respecta.', {
     rule: { type: 'string', description: 'Regula, formulată scurt și clar, la persoana a III-a (ex. „Toate postările merg pe Facebook și Instagram.”)' },
@@ -702,7 +704,8 @@ export async function chatReply(
         ],
       }
     }
-    return { role: t.role, content: t.hadImage ? `[a trimis o poză]\n${t.content}` : t.content }
+    const done = t.actions?.length ? `\n\n[Acțiuni făcute efectiv în aplicație la acest mesaj: ${t.actions.map((a) => a.summary).join(' ')}]` : ''
+    return { role: t.role, content: (t.hadImage ? `[a trimis o poză]\n${t.content}` : t.content) + done }
   })
   const tools: Anthropic.Beta.BetaToolUnion[] = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 3 }, ...CHAT_TOOLS]
   const actions: { tool: string; summary: string }[] = []

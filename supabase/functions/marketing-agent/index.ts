@@ -72,8 +72,9 @@ async function chatContext(db: SupabaseClient, brandId: string): Promise<string>
     db.from('event_leads').select('name, event_type, event_date, guests, status, next_followup_date').eq('brand_id', brandId)
       .in('status', ['new', 'offer_sent', 'negotiating']).order('next_followup_date', { ascending: true }).limit(10),
     performance(db, brandId),
+    // meniul de ieri, de azi și din zilele următoare
     db.from('daily_menus').select('menu_date, items, price').eq('brand_id', brandId)
-      .order('menu_date', { ascending: false }).limit(5),
+      .gte('menu_date', new Date(Date.now() - 86400_000).toISOString().slice(0, 10)).order('menu_date').limit(10),
   ])
   if (plan.error) throw plan.error
   if (menus.error) throw menus.error
@@ -84,7 +85,7 @@ async function chatContext(db: SupabaseClient, brandId: string): Promise<string>
     `Ultimele materiale din plan:\n${list(plan.data.map((i) => `${i.kind === 'promo' ? 'Ofertă' : 'Postare'} „${i.title}” (${i.suggested_date ?? '-'}, ${i.status})`))}`,
     `Cereri de eveniment în lucru:\n${list(leads.data.map((l) => `${l.name}: ${l.event_type ?? 'eveniment'}, ${l.event_date ?? 'dată nestabilită'}, ${l.guests ?? '?'} pers., ${l.status}, recontactare ${l.next_followup_date ?? '-'}`))}`,
     `Rezultatele postărilor publicate:\n${list(perf)}`,
-    `Meniul zilei (luni-vineri, 12-16), ultimele zile:\n${list(menus.data.map((m) => `${m.menu_date}: ${(m.items as string).split('\n').join(', ')}${m.price ? ` — ${m.price}` : ''}`))}`,
+    `Meniul zilei salvat în aplicație (luni-vineri, 12-16), de ieri înainte; prețul e lângă fiecare fel principal, ciorba/supa cremă sunt incluse:\n${list(menus.data.map((m) => `${m.menu_date}: ${(m.items as string).split('\n').join(', ')}${m.price ? ` — ${m.price}` : ''}`))}`,
   ].join('\n\n')
 }
 
@@ -333,6 +334,28 @@ async function runMonthlyReport(db: SupabaseClient, anthropic: Anthropic, brandI
   }
 }
 
+// Meniul zilei se repetă de la o săptămână la alta (regula Biancăi): zilele lucrătoare fără meniu
+// primesc meniul din aceeași zi a săptămânii trecute (cel mult 2 săptămâni în urmă). Bianca schimbă apoi ce diferă.
+async function carryMenusForward(db: SupabaseClient, brandId: string, from: string, to: string) {
+  const back = new Date(new Date(`${from}T12:00:00Z`).getTime() - 14 * 86400_000).toISOString().slice(0, 10)
+  const { data, error } = await db.from('daily_menus').select('menu_date, items, price')
+    .eq('brand_id', brandId).gte('menu_date', back).lte('menu_date', to).order('menu_date')
+  if (error) throw error
+  const have = new Set(data.map((m) => m.menu_date as string))
+  const copies = []
+  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to; d = new Date(d.getTime() + 86400_000)) {
+    const day = d.toISOString().slice(0, 10)
+    const wd = d.getUTCDay()
+    if (wd === 0 || wd === 6 || have.has(day)) continue
+    const source = [...data].reverse().find((m) => (m.menu_date as string) < day && new Date(`${m.menu_date}T12:00:00Z`).getUTCDay() === wd)
+    if (source) copies.push({ brand_id: brandId, menu_date: day, items: source.items, price: source.price })
+  }
+  if (copies.length > 0) {
+    const { error: insertError } = await db.from('daily_menus').upsert(copies, { onConflict: 'brand_id,menu_date', ignoreDuplicates: true })
+    if (insertError) throw insertError
+  }
+}
+
 async function runWeeklyPlan(db: SupabaseClient, anthropic: Anthropic, brandId: string) {
   const runId = await startRun(db, brandId, 'weekly_plan')
   try {
@@ -343,6 +366,7 @@ async function runWeeklyPlan(db: SupabaseClient, anthropic: Anthropic, brandId: 
     const start = dow === 6 || dow === 0 ? new Date(now.getTime() + (dow === 6 ? 2 : 1) * 86400_000) : now
     const startDate = start.toISOString().slice(0, 10)
     const weekEnd = new Date(start.getTime() + 6 * 86400_000).toISOString().slice(0, 10)
+    await carryMenusForward(db, brandId, startDate, weekEnd)
     const [notes, approved, learnings, perf, menus, packages] = await Promise.all([
       competitorNotes(db, brandId),
       recentTitles(db, brandId),
@@ -475,12 +499,12 @@ Deno.serve(async (req) => {
         loadBrand(db, brandId),
         chatContext(db, brandId),
         // ultimele 30 de mesaje, inclusiv cel de acum
-        db.from('marketing_chat_messages').select('role, content, image_path').eq('brand_id', brandId).eq('user_id', user.id)
+        db.from('marketing_chat_messages').select('role, content, image_path, actions').eq('brand_id', brandId).eq('user_id', user.id)
           .order('created_at', { ascending: false }).limit(30),
       ])
       if (history.error) throw history.error
-      const rows = (history.data as { role: 'user' | 'assistant'; content: string; image_path: string | null }[]).reverse()
-      const turns: ChatTurn[] = rows.map((r) => ({ role: r.role, content: r.content, hadImage: !!r.image_path }))
+      const rows = (history.data as { role: 'user' | 'assistant'; content: string; image_path: string | null; actions: { tool: string; summary: string }[] | null }[]).reverse()
+      const turns: ChatTurn[] = rows.map((r) => ({ role: r.role, content: r.content, hadImage: !!r.image_path, actions: r.actions ?? undefined }))
       // doar poza mesajului curent ajunge la model; pozele vechi rămân ca mențiune
       if (imagePath) {
         const { data: file, error } = await db.storage.from('marketing-uploads').download(imagePath)

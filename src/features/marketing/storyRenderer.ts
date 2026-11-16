@@ -52,8 +52,11 @@ export interface StoryContent {
   hours: string // ex. „12:00 – 16:00”
   headline: string | null
   // grupuri cu etichetă, ex. { label: 'CIORBĂ', items: [...] }; label null = fără etichetă
-  sections: { label: string | null; items: string[] }[]
+  // un fel poate avea prețul lui (ex. felurile principale ale meniului zilei)
+  sections: { label: string | null; items: (string | { text: string; price?: string | null })[] }[]
   price: string | null
+  // rând scurt sub meniu, ex. „Ciorba sau supa cremă incluse” (în locul prețului unic)
+  note?: string | null
   // ex. „Livrare prin Glovo · Wolt” — null dacă nu se afișează
   delivery: string | null
   logo: HTMLImageElement | null
@@ -115,6 +118,13 @@ export async function loadStoryFonts() {
     document.fonts.load(`500 40px ${SANS}`),
     document.fonts.load(`700 40px ${SANS}`),
   ])
+}
+
+// „35” scris fără monedă devine „35 lei”
+function priceLabel(price: string | null | undefined): string | null {
+  const t = price?.trim()
+  if (!t) return null
+  return /^\d+([.,]\d+)?$/.test(t) ? `${t} lei` : t
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -288,15 +298,23 @@ export function renderStory(canvas: HTMLCanvasElement, c: StoryContent) {
           },
         })
       }
-      section.items.forEach((item, idx) => {
+      section.items.forEach((entry, idx) => {
+        const item = typeof entry === 'string' ? entry : entry.text
+        const itemPrice = typeof entry === 'string' ? null : priceLabel(entry.price)
         ctx.font = `500 ${itemFont}px ${SERIF}`
         const lines = wrap(ctx, item, maxWidth)
+        const priceFont = px(38)
         blocks.push({
-          height: lines.length * itemLine,
+          height: lines.length * itemLine + (itemPrice ? priceFont + px(8) : 0),
           draw: (y) => {
             ctx.font = `500 ${itemFont}px ${SERIF}`
             ctx.fillStyle = p.text
             lines.forEach((l, i) => ctx.fillText(l, x, y + itemFont + i * itemLine))
+            if (itemPrice) {
+              ctx.font = `700 ${priceFont}px ${SANS}`
+              ctx.fillStyle = p.accent
+              ctx.fillText(itemPrice, x, y + lines.length * itemLine + priceFont)
+            }
           },
         })
         if (idx < section.items.length - 1) gap(14)
@@ -306,8 +324,7 @@ export function renderStory(canvas: HTMLCanvasElement, c: StoryContent) {
 
     if (c.price?.trim()) {
       gap(64)
-      // „35” scris fără monedă devine „35 lei”
-      const label = /^\d+([.,]\d+)?$/.test(c.price.trim()) ? `${c.price.trim()} lei` : c.price.trim()
+      const label = priceLabel(c.price)!
       ctx.font = `700 ${px(52)}px ${SANS}`
       const w = ctx.measureText(label).width + px(90)
       blocks.push({
@@ -323,6 +340,21 @@ export function renderStory(canvas: HTMLCanvasElement, c: StoryContent) {
           ctx.textAlign = 'center'
           ctx.fillText(label, left + w / 2, y + px(68))
           ctx.textAlign = align
+        },
+      })
+    }
+
+    if (c.note?.trim()) {
+      gap(48)
+      const noteFont = px(40)
+      ctx.font = `600 ${noteFont}px ${SANS}`
+      const noteLines = wrap(ctx, c.note.trim(), maxWidth)
+      blocks.push({
+        height: noteLines.length * noteFont * 1.3,
+        draw: (y) => {
+          ctx.font = `600 ${noteFont}px ${SANS}`
+          ctx.fillStyle = p.accent
+          noteLines.forEach((l, i) => ctx.fillText(l, x, y + noteFont + i * noteFont * 1.3))
         },
       })
     }
