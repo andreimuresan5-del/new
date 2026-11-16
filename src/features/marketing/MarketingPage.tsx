@@ -267,7 +267,8 @@ export function MarketingPage() {
         {brands?.length === 1 && <span className="text-sm font-medium text-gray-600">{brand?.name}</span>}
       </div>
 
-      <nav className="mt-4 flex flex-wrap gap-x-1 border-b border-gray-200">
+      {/* taburile rămân sus la derulare (ex. în conversațiile lungi din Chat) */}
+      <nav className="sticky top-0 z-20 -mx-4 mt-4 flex flex-wrap gap-x-1 border-b border-gray-200 bg-gray-50 px-4">
         {TABS.map((t) => (
           <button
             key={t.key}

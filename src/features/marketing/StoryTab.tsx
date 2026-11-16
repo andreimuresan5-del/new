@@ -96,7 +96,9 @@ export function StoryTab({ brand }: { brand: Brand }) {
   // la schimbarea zilei, încarcă ciorna nesalvată pentru ziua aceea sau, dacă nu e, meniul salvat
   const saved = menus?.find((m) => m.menu_date === date)
   const draftKey = `story:${brand.id}:${date}`
-  const loadedKey = `${draftKey}:${saved?.id ?? ''}`
+  // reîncărcăm doar la schimbarea zilei sau când sosesc meniurile, nu după fiecare salvare (ar șterge ce se scrie)
+  const ready = menus !== undefined
+  const loadedKey = `${draftKey}:${ready}`
   const [loaded, setLoaded] = useState<string | null>(null)
   useEffect(() => {
     const draft = readDraft<{ menu: MenuFields; price: string; headline: string }>(draftKey)
@@ -106,15 +108,25 @@ export function StoryTab({ brand }: { brand: Brand }) {
     setLoaded(loadedKey)
     headlines.reset()
     setCaption(null)
-  }, [date, saved?.id])
+  }, [date, ready])
 
   // ce scrie Bianca rămâne în telefon până se salvează, chiar dacă schimbă tabul sau aplicația
   useEffect(() => {
     if (loaded !== loadedKey) return
     const same = serialize(menu) === serialize(parse(saved?.items)) &&
       price === (saved?.price ?? '') && headline === (saved?.headline ?? '')
-    if (same) clearDraft(draftKey)
-    else writeDraft(draftKey, { menu, price, headline })
+    if (same) {
+      clearDraft(draftKey)
+      return
+    }
+    writeDraft(draftKey, { menu, price, headline })
+    // meniul se salvează singur în aplicație (nu doar la „Distribuie”), ca agentul să-l vadă
+    // și când story-ul e salvat altfel (ex. captură de ecran)
+    if (!hasMenu) return
+    const t = setTimeout(() => {
+      persist().then(() => setShareError(null), (e: Error) => setShareError(`Meniul nu s-a salvat: ${e.message}`))
+    }, 1500)
+    return () => clearTimeout(t)
   }, [menu, price, headline, loaded])
 
   useEffect(() => {
@@ -181,7 +193,11 @@ export function StoryTab({ brand }: { brand: Brand }) {
   async function share() {
     setShareError(null)
     if (!hasMenu) return setShareError('Scrie întâi felurile din meniu.')
-    await persist()
+    try {
+      await persist()
+    } catch (e) {
+      return setShareError(`Meniul nu s-a salvat: ${(e as Error).message}`)
+    }
     const blob = await new Promise<Blob | null>((r) => canvas.current!.toBlob(r, 'image/png'))
     if (!blob) return setShareError('Nu am putut genera imaginea.')
     const file = new File([blob], `meniul-zilei-${date}.png`, { type: 'image/png' })
