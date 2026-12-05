@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Control Producție</title>
+    <style>
+      body { margin: 0; padding-bottom: 68px; background: #f9fafb; }
+      #demo-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+        background: #1f2937; color: #e5e7eb;
+        font: 400 12px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        padding: 10px 16px; box-shadow: 0 -1px 0 rgba(0,0,0,.2);
+      }
+      #demo-bar b { color: #fff; }
+      #demo-bar code {
+        background: rgba(255,255,255,.12); border-radius: 3px; padding: 1px 5px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      @media print { #demo-bar { display: none; } body { padding-bottom: 0; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="demo-bar">
+      <b>Previzualizare</b> — date de exemplu, nu datele tale reale. Nimic nu se salvează.
+      PIN: <code>482913</code> proprietar · <code>100000</code> manager bucătărie · <code>200000</code> operator producție
+    </div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
