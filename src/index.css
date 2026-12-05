@@ -13,29 +13,41 @@
 :root {
   color-scheme: light;
 
-  --fundal: #f6f7f9;
+  /* Paletă caldă: hârtie, nu ecran de administrare. */
+  --fundal: #f6f5f2;
   --card: #ffffff;
-  --linie: #e6e8ec;
-  --linie-tare: #d3d7de;
+  --linie: #e4e1da;
+  --linie-tare: #d2cec4;
 
-  --text: #16181d;
-  --text-2: #5b616e;
-  --text-3: #8b909c;
+  --text: #1c1b19;
+  --text-2: #6b6862;
+  --text-3: #918d85;
 
-  --accent: #16181d;
+  --accent: #1c1b19;
 
   /* stare — fixe, niciodată refolosite pentru altceva */
-  --bun: #008a17;
-  --atentie: #c77700;
-  --grav: #d93025;
+  --bun: #2f8a4c;
+  --atentie: #c98a00;
+  --grav: #c8372d;
 
-  --bun-fundal: #e8f5e9;
-  --atentie-fundal: #fdf3e2;
-  --grav-fundal: #fdeceb;
+  /* Aceleași stări, pentru TEXT. Chihlimbarul de sus are 2,95:1 pe alb —
+     bun pentru o bandă sau o bulină, prea slab pentru o cifră scrisă.
+     Verdele la fel, e la limită. Deci banda poartă culoarea machetei, iar
+     cifra o poartă pe asta: 4,6:1 și 5,6:1. */
+  --bun-text: #28763f;
+  --atentie-text: #a06a00;
+  --grav-text: #c8372d;
 
-  /* seriile din grafic */
-  --serie-1: #257de0;
-  --serie-2: #f47230;
+  --bun-fundal: #e9f3ec;
+  --atentie-fundal: #faf1de;
+  --grav-fundal: #fbeceb;
+
+  /* Seriile din grafic. Perechea e verificată cu validatorul de paletă pe
+     fundalul cardului (alb): bandă de luminozitate, crominanță, separare la
+     daltonism (ΔE 23,4 protan / 31,9 tritan) și contrast ≥ 3:1 — toate trec.
+     Perechea rece de dinainte pica la contrast (portocaliul, 2,88:1). */
+  --serie-1: #2b6cb8;
+  --serie-2: #e06a26;
 }
 
 body {

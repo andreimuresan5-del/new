@@ -3,9 +3,9 @@ import { LOCATII, useDecideRecommendation, useRecommendations, type Recommendati
 import { Gol, bani, ziua } from './ui'
 
 const CATEGORII: Record<Recommendation['category'], { nume: string; clasa: string }> = {
-  stop_loss: { nume: 'Oprește o pierdere', clasa: 'bg-red-50 text-red-700' },
-  protect_cash: { nume: 'Apără banii', clasa: 'bg-amber-50 text-amber-800' },
-  growth: { nume: 'Aduce venit', clasa: 'bg-green-50 text-green-800' },
+  stop_loss: { nume: 'Oprește o pierdere', clasa: 'bg-[var(--grav-fundal)] text-[var(--grav-text)]' },
+  protect_cash: { nume: 'Apără banii', clasa: 'bg-[var(--atentie-fundal)] text-[var(--atentie-text)]' },
+  growth: { nume: 'Aduce venit', clasa: 'bg-[var(--bun-fundal)] text-[var(--bun-text)]' },
 }
 
 const STARI: Record<string, string> = {

@@ -28,7 +28,7 @@ function EmailLoginForm({ onBack }: { onBack?: () => void }) {
         placeholder="Email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="w-full rounded-md border border-gray-300 px-3 py-2"
+        className="w-full rounded-md border border-[var(--linie-tare)] px-3 py-2"
       />
       <input
         type="password"
@@ -37,14 +37,14 @@ function EmailLoginForm({ onBack }: { onBack?: () => void }) {
         placeholder="Parolă"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        className="w-full rounded-md border border-gray-300 px-3 py-2"
+        className="w-full rounded-md border border-[var(--linie-tare)] px-3 py-2"
       />
-      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-      <button type="submit" disabled={submitting} className="w-full rounded-md bg-gray-900 py-2 font-medium text-white disabled:opacity-50">
+      {error && <p className="text-sm font-medium text-[var(--grav-text)]">{error}</p>}
+      <button type="submit" disabled={submitting} className="w-full rounded-md bg-[var(--accent)] py-2 font-medium text-white disabled:opacity-50">
         {submitting ? 'Se verifică...' : 'Intră'}
       </button>
       {onBack && (
-        <button type="button" onClick={onBack} className="w-full text-sm text-gray-500">
+        <button type="button" onClick={onBack} className="w-full text-sm text-[var(--text-3)]">
           Intră cu PIN
         </button>
       )}
@@ -65,8 +65,8 @@ export function PinLoginPage() {
 
   if (useEmail) {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-8 bg-gray-50 px-4">
-        <h1 className="text-2xl font-semibold text-gray-900">Control Producție</h1>
+      <div className="flex min-h-svh flex-col items-center justify-center gap-8 bg-[var(--fundal)] px-4">
+        <h1 className="text-2xl font-semibold text-[var(--text)]">Control Producție</h1>
         <EmailLoginForm onBack={emailOnly ? undefined : () => setUseEmail(false)} />
       </div>
     )
@@ -97,10 +97,10 @@ export function PinLoginPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-8 bg-gray-50 px-4">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-8 bg-[var(--fundal)] px-4">
       <div className="text-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Control Producție</h1>
-        <p className="mt-1 text-gray-500">Introdu codul PIN</p>
+        <h1 className="text-2xl font-semibold text-[var(--text)]">Control Producție</h1>
+        <p className="mt-1 text-[var(--text-3)]">Introdu codul PIN</p>
       </div>
 
       <div className="flex gap-3" aria-live="polite">
@@ -108,14 +108,14 @@ export function PinLoginPage() {
           <div
             key={i}
             className={`h-4 w-4 rounded-full border-2 ${
-              i < pin.length ? 'border-gray-900 bg-gray-900' : 'border-gray-300'
+              i < pin.length ? 'border-[var(--accent)] bg-[var(--accent)]' : 'border-[var(--linie-tare)]'
             }`}
           />
         ))}
       </div>
 
-      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-      {submitting && <p className="text-sm text-gray-500">Se verifică...</p>}
+      {error && <p className="text-sm font-medium text-[var(--grav-text)]">{error}</p>}
+      {submitting && <p className="text-sm text-[var(--text-3)]">Se verifică...</p>}
 
       <div className="grid grid-cols-3 gap-4">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
@@ -124,7 +124,7 @@ export function PinLoginPage() {
             type="button"
             onClick={() => press(d)}
             disabled={submitting}
-            className="h-16 w-16 rounded-full bg-white text-xl font-medium text-gray-900 shadow active:bg-gray-100 disabled:opacity-50"
+            className="h-16 w-16 rounded-full bg-white text-xl font-medium text-[var(--text)] shadow active:bg-black/[0.05] disabled:opacity-50"
           >
             {d}
           </button>
@@ -133,7 +133,7 @@ export function PinLoginPage() {
           type="button"
           onClick={backspace}
           disabled={submitting}
-          className="h-16 w-16 rounded-full text-sm font-medium text-gray-500 active:bg-gray-100 disabled:opacity-50"
+          className="h-16 w-16 rounded-full text-sm font-medium text-[var(--text-3)] active:bg-black/[0.05] disabled:opacity-50"
         >
           Șterge
         </button>
@@ -141,13 +141,13 @@ export function PinLoginPage() {
           type="button"
           onClick={() => press('0')}
           disabled={submitting}
-          className="h-16 w-16 rounded-full bg-white text-xl font-medium text-gray-900 shadow active:bg-gray-100 disabled:opacity-50"
+          className="h-16 w-16 rounded-full bg-white text-xl font-medium text-[var(--text)] shadow active:bg-black/[0.05] disabled:opacity-50"
         >
           0
         </button>
       </div>
 
-      <button type="button" onClick={() => setUseEmail(true)} className="text-sm text-gray-500">
+      <button type="button" onClick={() => setUseEmail(true)} className="text-sm text-[var(--text-3)]">
         Intră cu email și parolă
       </button>
     </div>

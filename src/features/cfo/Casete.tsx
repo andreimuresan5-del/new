@@ -36,10 +36,17 @@ export function valoare(v: number, unit: CasetaT['unit']): string {
   }
 }
 
-const CULOARE: Record<Severity, string> = {
+// Banda din stânga poartă culoarea de stare ca atare; linia de diferență, care
+// e text, o poartă pe cea închisă — altfel chihlimbarul nu se citește pe alb.
+const BANDA: Record<Severity, string> = {
   green: 'var(--bun)',
   yellow: 'var(--atentie)',
   red: 'var(--grav)',
+}
+const SCRIS: Record<Severity, string> = {
+  green: 'var(--bun-text)',
+  yellow: 'var(--atentie-text)',
+  red: 'var(--grav-text)',
 }
 
 function liniaDiferentei(c: CasetaT): string | null {
@@ -61,7 +68,8 @@ function Caseta({ c }: { c: CasetaT }) {
   const [deschis, setDeschis] = useState(false)
   const areDetalii = !!c.details_md?.trim()
   const diferenta = liniaDiferentei(c)
-  const culoare = CULOARE[c.light]
+  const banda = BANDA[c.light]
+  const scris = SCRIS[c.light]
 
   const continut = (
     <>
@@ -77,7 +85,7 @@ function Caseta({ c }: { c: CasetaT }) {
         {valoare(c.value, c.unit)}
       </span>
       {diferenta && (
-        <span className="cifre mt-2 block text-sm font-semibold" style={{ color: culoare }}>
+        <span className="cifre mt-2 block text-sm font-semibold" style={{ color: scris }}>
           {diferenta}
         </span>
       )}
@@ -94,7 +102,7 @@ function Caseta({ c }: { c: CasetaT }) {
       <span
         aria-hidden
         className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r"
-        style={{ background: culoare }}
+        style={{ background: banda }}
       />
 
       {areDetalii ? (

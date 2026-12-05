@@ -282,7 +282,7 @@ export function BancaPage() {
                     {ziua(t.booking_date)} · {numeCont.get(t.account_id) ?? 'cont'}
                   </span>
                 </span>
-                <span className={`shrink-0 text-sm font-medium ${t.direction === 'in' ? 'text-green-700' : 'text-[var(--text)]'}`}>
+                <span className={`shrink-0 text-sm font-medium ${t.direction === 'in' ? 'text-[var(--bun-text)]' : 'text-[var(--text)]'}`}>
                   {t.direction === 'in' ? '+' : '−'}{bani(t.amount, t.currency)}
                 </span>
               </li>

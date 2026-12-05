@@ -94,7 +94,7 @@ function Variatie({ pct }: { pct: number }) {
   // Minus adevărat (−), nu cratimă: la cifre, cratima se citește greșit.
   const text = `${nrZecimal.format(Math.abs(pct))}%`
   return (
-    <span className={`whitespace-nowrap text-xs ${urca ? 'text-green-700' : 'text-red-700'}`}>
+    <span className={`whitespace-nowrap text-xs ${urca ? 'text-[var(--bun-text)]' : 'text-[var(--grav-text)]'}`}>
       {urca ? '↑' : '↓'} {text}
     </span>
   )
