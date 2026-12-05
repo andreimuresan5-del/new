@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
+import { supabase } from '../../lib/supabaseClient'
 
 const PIN_LENGTH = 6
+
+// Adresa pe care se întoarce linkul din email. Constantă, nu `window.location`:
+// altfel, deschis de pe o adresă de previzualizare, linkul duce înapoi acolo.
+const ADRESA_APLICATIEI =
+  (import.meta.env.VITE_APP_URL as string | undefined) ?? 'https://astur-cp.vercel.app'
 
 function EmailLoginForm({ onBack }: { onBack?: () => void }) {
   const { signInWithEmail } = useAuth()
@@ -10,6 +16,7 @@ function EmailLoginForm({ onBack }: { onBack?: () => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [trimis, setTrimis] = useState(false)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -17,6 +24,20 @@ function EmailLoginForm({ onBack }: { onBack?: () => void }) {
     const { error } = await signInWithEmail(email, password)
     setSubmitting(false)
     setError(error)
+  }
+
+  // Fără asta, o parolă uitată însemna să ceară cineva altcuiva s-o reseteze
+  // din baza de date. Linkul duce la /setare-parola și ține 24 de ore.
+  async function resetez() {
+    if (!email.trim()) { setError('Scrie întâi adresa de email.'); return }
+    setSubmitting(true)
+    setError(null)
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${ADRESA_APLICATIEI}/setare-parola`,
+    })
+    setSubmitting(false)
+    if (error) setError(error.message)
+    else setTrimis(true)
   }
 
   return (
@@ -43,6 +64,21 @@ function EmailLoginForm({ onBack }: { onBack?: () => void }) {
       <button type="submit" disabled={submitting} className="w-full rounded-md bg-[var(--accent)] py-2 font-medium text-white disabled:opacity-50">
         {submitting ? 'Se verifică...' : 'Intră'}
       </button>
+      {trimis ? (
+        <p className="text-center text-sm text-[var(--text-2)]">
+          Ți-am trimis un link pe {email}. Ține 24 de ore. Dacă nu ajunge în câteva
+          minute, caută și în Spam.
+        </p>
+      ) : (
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => void resetez()}
+          className="w-full text-sm text-[var(--text-3)] underline underline-offset-4 disabled:opacity-50"
+        >
+          Am uitat parola
+        </button>
+      )}
       {onBack && (
         <button type="button" onClick={onBack} className="w-full text-sm text-[var(--text-3)]">
           Intră cu PIN
