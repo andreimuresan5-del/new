@@ -187,7 +187,7 @@ export function OwnerDashboardPage() {
           </div>
           {Object.keys(raport.data.kpis ?? {}).length > 0 && (
             <div className="mt-5 border-t border-[var(--linie)] pt-4">
-              <KpiLista kpis={raport.data.kpis} />
+              <KpiLista kpis={raport.data.kpis} max={6} />
             </div>
           )}
           <Link to="/rapoarte" className="mt-4 inline-block text-sm font-medium text-[var(--text-2)] underline">

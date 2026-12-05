@@ -126,8 +126,12 @@ export function KpiRand({ cheie, brut }: { cheie: string; brut: unknown }) {
   )
 }
 
-export function KpiLista({ kpis }: { kpis: Record<string, unknown> }) {
-  const chei = Object.keys(kpis ?? {})
+// `max` pe prima pagină: acolo se citesc cifrele dimineața, nu se studiază
+// raportul. Agentul trimite indicatorii în ordinea importanței, deci se taie
+// de la coadă; lista întreagă rămâne în /rapoarte.
+export function KpiLista({ kpis, max }: { kpis: Record<string, unknown>; max?: number }) {
+  const toate = Object.keys(kpis ?? {})
+  const chei = max ? toate.slice(0, max) : toate
   if (chei.length === 0) return null
   return (
     <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
