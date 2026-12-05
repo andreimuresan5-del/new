@@ -13,8 +13,11 @@ import { MarketingPage } from './features/marketing/MarketingPage'
 import { OwnerDashboardPage } from './features/dashboard/OwnerDashboardPage'
 
 function Home() {
-  const { profile } = useAuth()
+  const { profile, recuperare } = useAuth()
   const [params] = useSearchParams()
+
+  // Venit pe un link de resetare: întâi parola, apoi tabloul.
+  if (recuperare) return <Navigate to="/setare-parola" replace />
 
   // Întoarcerea de la bancă aterizează pe rădăcină, pentru că aia e adresa
   // înregistrată la Enable Banking. O trimitem mai departe la pagina de bănci,

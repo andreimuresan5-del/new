@@ -23,6 +23,8 @@ interface AuthContextValue {
   signInWithPin: (pin: string) => Promise<{ error: string | null }>
   signInWithEmail: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
+  // Adevărat cât timp sesiunea vine dintr-un link de resetare a parolei.
+  recuperare: boolean
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<StaffProfile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [recuperare, setRecuperare] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -38,10 +41,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!data.session) setLoading(false)
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // Linkul din email duce la adresa din setările proiectului, care e
+      // rădăcina aplicației. Fără asta, omul e logat direct în tablou și nu
+      // ajunge niciodată la pagina unde își pune parola — exact ce a pățit
+      // Alex. Evenimentul spune că sesiunea vine dintr-un link de resetare.
+      if (event === 'PASSWORD_RECOVERY') setRecuperare(true)
       setSession(newSession)
       if (!newSession) {
         setProfile(null)
+        setRecuperare(false)
         setLoading(false)
       }
     })
@@ -92,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, profile, loading, signInWithPin, signInWithEmail, signOut }}>
+    <AuthContext.Provider value={{ session, profile, loading, signInWithPin, signInWithEmail, signOut, recuperare }}>
       {children}
     </AuthContext.Provider>
   )

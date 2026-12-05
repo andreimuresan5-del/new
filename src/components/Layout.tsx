@@ -62,6 +62,9 @@ export function Layout() {
         </nav>
         <div className="border-t border-[var(--linie)] px-5 py-4">
           <p className="text-sm font-medium">{profile?.name}</p>
+          <NavLink to="/setare-parola" className="mt-1 block text-xs text-[var(--text-3)] hover:text-[var(--text)]">
+            Schimbă parola
+          </NavLink>
           <button
             type="button"
             onClick={() => void signOut()}
@@ -77,13 +80,18 @@ export function Layout() {
         <header className="sticky top-0 z-20 border-b border-[var(--linie)] bg-[var(--card)]/95 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <p className="text-sm font-semibold tracking-tight">Drunken Rat SRL</p>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--text)]"
-            >
-              Ieșire
-            </button>
+            <span className="flex items-center gap-3">
+              <NavLink to="/setare-parola" className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--text)]">
+                Parolă
+              </NavLink>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--text)]"
+              >
+                Ieșire
+              </button>
+            </span>
           </div>
           {/* Meniul nu încape pe telefon; umbra din dreapta arată că mai e. */}
           <div className="relative">

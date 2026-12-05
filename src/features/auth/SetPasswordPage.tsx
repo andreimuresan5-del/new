@@ -6,7 +6,7 @@ import { useAuth } from './AuthContext'
 // Pagina la care duce linkul din emailul de invitație / resetare parolă.
 // supabase-js preia sesiunea din URL automat; aici doar setăm parola.
 export function SetPasswordPage() {
-  const { session, loading } = useAuth()
+  const { session, loading, recuperare } = useAuth()
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -26,7 +26,9 @@ export function SetPasswordPage() {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-[var(--fundal)] px-4">
-      <h1 className="text-2xl font-semibold text-[var(--text)]">Setează parola</h1>
+      <h1 className="text-2xl font-semibold text-[var(--text)]">
+        {recuperare ? 'Setează parola' : 'Schimbă parola'}
+      </h1>
       {loading && <p className="text-[var(--text-3)]">Se încarcă...</p>}
       {!loading && !session && (
         <p className="max-w-xs text-center text-[var(--text-2)]">Linkul a expirat sau a fost deja folosit. Cere unul nou.</p>
