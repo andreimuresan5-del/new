@@ -51,7 +51,9 @@ export default async function handler(req: Req, res: Res) {
       .select('id, title, rationale, impact_ron_month, decided_at, review_on')
       .in('status', ['approved', 'in_progress']).lte('review_on', today),
     db.from('cfo_decisions')
-      .select('decided_by, decision, note, created_at, recommendation_id, alert_id')
+      // `question_id` leagă răspunsul de întrebarea din raport (cfo_reports.decisions),
+      // ca agentul să știe la ce i s-a răspuns da sau nu.
+      .select('decided_by, decision, note, created_at, recommendation_id, alert_id, report_id, question_id, question, impact_ron')
       .gte('created_at', since).order('created_at', { ascending: false }),
     db.from('cfo_targets').select('*').lte('period_start', today).gte('period_end', today),
     db.from('bank_accounts')

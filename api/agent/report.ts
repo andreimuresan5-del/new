@@ -11,6 +11,31 @@ import { db, guard, type Req, type Res } from '../_lib/agent'
 
 const light = z.enum(['green', 'yellow', 'red'])
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const unit = z.enum(['RON', 'pct', 'count', 'days'])
+
+// Casetele raportului. Limitele nu sunt capricii: `title` peste 30 de caractere
+// rupe caseta pe telefon, iar un `verdict` de două fraze nu se mai citește
+// dintr-o privire — și atunci caseta nu-și mai face treaba.
+const Caseta = z.object({
+  id: z.string().min(1).max(60),
+  title: z.string().min(1).max(30),
+  value: z.number(),
+  unit,
+  delta_abs: z.number().nullable().optional(),
+  delta_pct: z.number().nullable().optional(),
+  delta_label: z.string().max(40).optional(),
+  light,
+  verdict: z.string().max(60),
+  location_id: z.number().int().nullable().default(null),
+  details_md: z.string().max(4000).optional(),
+})
+
+const Intrebare = z.object({
+  id: z.string().min(1).max(60),
+  question: z.string().min(1).max(120),
+  impact_ron: z.number().nullable().optional(),
+  card_id: z.string().max(60).optional(),
+})
 
 const Payload = z.object({
   run: z.object({
@@ -24,11 +49,48 @@ const Payload = z.object({
     data_gaps: z.array(z.string()).default([]),
   }),
   report: z.object({
-    headline: z.string().max(160),
+    // 80, nu 160: titlul se citește pe telefon, pe un rând, înaintea oricărei
+    // cifre. Dacă nu încape într-un mesaj, nu e o concluzie.
+    headline: z.string().min(1).max(80),
     status_light: light,
     body_md: z.string(),
     kpis: z.record(z.any()).default({}),
-  }),
+    cards: z.array(Caseta).max(8).default([]),
+    decisions: z.array(Intrebare).max(5).default([]),
+  })
+    .superRefine((r, ctx) => {
+      const vazute = new Set<string>()
+      r.cards.forEach((c, i) => {
+        if (vazute.has(c.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['cards', i, 'id'],
+            message: `id-ul casetei „${c.id}" apare de două ori; trebuie unic în raport`,
+          })
+        }
+        vazute.add(c.id)
+      })
+      const idIntrebari = new Set<string>()
+      r.decisions.forEach((d, i) => {
+        if (idIntrebari.has(d.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['decisions', i, 'id'],
+            message: `id-ul întrebării „${d.id}" apare de două ori; trebuie unic în raport`,
+          })
+        }
+        idIntrebari.add(d.id)
+        // O întrebare legată de o casetă care nu există ar apărea în pagină
+        // fără cifra pe care se sprijină.
+        if (d.card_id && !vazute.has(d.card_id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['decisions', i, 'card_id'],
+            message: `card_id „${d.card_id}" nu e id-ul niciunei casete din raport`,
+          })
+        }
+      })
+    }),
   metrics: z.array(z.object({
     day: date,
     location_id: z.number().int().nullable().default(null),
@@ -77,7 +139,17 @@ export default async function handler(req: Req, res: Res) {
   const raw = typeof req.body === 'string' ? safeJson(req.body) : req.body
   const parsed = Payload.safeParse(raw)
   if (!parsed.success) {
-    res.status(400).json({ error: 'invalid_payload', issues: parsed.error.issues })
+    // Agentul nu citește `issues` de zod. Îi spunem pe câmp ce e greșit, ca să
+    // poată corecta singur la reîncercare, nu doar să marcheze raportul picat.
+    const probleme = parsed.error.issues.map((i) => ({
+      camp: i.path.join('.') || '(rădăcină)',
+      problema: i.message,
+    }))
+    res.status(400).json({
+      error: 'invalid_payload',
+      message: probleme.map((p) => `${p.camp}: ${p.problema}`).join('; '),
+      fields: probleme,
+    })
     return
   }
   const p = parsed.data

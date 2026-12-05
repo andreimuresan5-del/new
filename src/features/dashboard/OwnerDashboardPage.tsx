@@ -1,8 +1,19 @@
 import { Link } from 'react-router-dom'
 import { DATORII, useAccounts, useInstitutions, zileRamase } from '../banca/api'
-import { useAlerts, useLatestDaily, useRecommendations } from '../cfo/api'
+import { useAlerts, useLatestDaily, useRecommendations, type Report } from '../cfo/api'
+import { Casete, DeDecis } from '../cfo/Casete'
 import { KpiLista } from '../cfo/Kpi'
 import { Bec, perioada } from '../cfo/ui'
+
+const FEL: Record<Report['kind'], string> = {
+  daily: 'Flash', weekly: 'Săptămânal', monthly: 'Lunar', adhoc: 'Raport',
+}
+
+function ziLunga(zi: string): string {
+  return new Date(`${zi}T12:00:00Z`).toLocaleDateString('ro-RO', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  })
+}
 import { useFluxZilnic, useVariatieSold } from './api'
 import { FluxBani } from './FluxBani'
 
@@ -173,8 +184,27 @@ export function OwnerDashboardPage() {
         {flux.data && flux.data.some((z) => z.intrari || z.iesiri) && <FluxBani zile={flux.data} />}
       </div>
 
-      {/* Ultimul raport */}
+      {/* Ultimul raport. Când agentul trimite casete, raportul arată ca în
+          machetă: data, concluzia mare, grila, întrebările. Fără casete
+          rămâne forma veche, ca un raport mai vechi să nu dispară. */}
       {raport.data ? (
+        (raport.data.cards ?? []).length > 0 ? (
+          <section className="mt-8">
+            <p className="text-[13px] uppercase tracking-wider text-[var(--text-3)]">
+              {FEL[raport.data.kind]} · {ziLunga(raport.data.period_end)}
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold leading-snug tracking-tight">
+              {raport.data.headline}
+            </h2>
+            <div className="mt-5">
+              <Casete casete={raport.data.cards} max={6} />
+            </div>
+            <DeDecis reportId={raport.data.id} intrebari={raport.data.decisions ?? []} />
+            <Link to="/rapoarte" className="mt-6 inline-block text-sm font-medium text-[var(--text-2)] underline">
+              Raport complet
+            </Link>
+          </section>
+        ) : (
         <section className="mt-6 rounded-xl border border-[var(--linie)] bg-[var(--card)] p-5">
           <div className="flex items-start gap-3">
             <Bec nivel={raport.data.status_light} className="mt-1.5" />
@@ -194,6 +224,7 @@ export function OwnerDashboardPage() {
             Toate rapoartele
           </Link>
         </section>
+        )
       ) : (
         !raport.isLoading && (
           <section className="mt-6 rounded-xl border border-dashed border-[var(--linie-tare)] p-6">

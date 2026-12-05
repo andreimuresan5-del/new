@@ -1,8 +1,28 @@
 import { useState } from 'react'
 import { useReports, type Report } from './api'
+import { Casete, DeDecis } from './Casete'
 import { KpiLista } from './Kpi'
 import { Markdown } from './Markdown'
 import { Bec, Gol, perioada } from './ui'
+
+// Textul întreg rămâne disponibil, dar nu mai stă în fața casetelor: cine
+// vrea argumentarea o deschide, cine vrea cifrele le are deja în grilă.
+function RaportIntreg({ text }: { text: string }) {
+  const [deschis, setDeschis] = useState(false)
+  if (!text?.trim()) return null
+  return (
+    <div className="mt-6 border-t border-[var(--linie)] pt-3">
+      <button
+        type="button"
+        onClick={() => setDeschis((v) => !v)}
+        className="text-sm font-medium text-[var(--text-2)] underline hover:text-[var(--text)]"
+      >
+        {deschis ? 'Ascunde raportul complet' : 'Raport complet'}
+      </button>
+      {deschis && <Markdown text={text} />}
+    </div>
+  )
+}
 
 const FELURI: { cheie: Report['kind'] | 'toate'; nume: string }[] = [
   { cheie: 'toate', nume: 'Toate' },
@@ -61,10 +81,22 @@ export function RapoartePage() {
 
               {esteDeschis && (
                 <div className="border-t border-[var(--linie)] px-4 pb-4">
-                  <div className="mt-4">
-                    <KpiLista kpis={r.kpis ?? {}} />
-                  </div>
-                  <Markdown text={r.body_md} />
+                  {(r.cards ?? []).length > 0 ? (
+                    <>
+                      <div className="mt-4">
+                        <Casete casete={r.cards} />
+                      </div>
+                      <DeDecis reportId={r.id} intrebari={r.decisions ?? []} />
+                      <RaportIntreg text={r.body_md} />
+                    </>
+                  ) : (
+                    <>
+                      <div className="mt-4">
+                        <KpiLista kpis={r.kpis ?? {}} />
+                      </div>
+                      <Markdown text={r.body_md} />
+                    </>
+                  )}
                 </div>
               )}
             </li>

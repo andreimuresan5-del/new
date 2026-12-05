@@ -85,7 +85,8 @@ Un singur POST pe rulare, cu tot. Corpul:
 ```json
 {
   "run":    { "kind": "daily", "period_start": "...", "period_end": "...", "status": "ok" },
-  "report": { "headline": "...", "status_light": "yellow", "body_md": "...", "kpis": { } },
+  "report": { "headline": "...", "status_light": "yellow", "body_md": "...",
+              "kpis": { }, "cards": [ ], "decisions": [ ] },
   "metrics": [ ],
   "alerts": [ ],
   "recommendations": [ ],
@@ -101,17 +102,89 @@ Un singur POST pe rulare, cu tot. Corpul:
 - `sources_read[]`, `errors[]`, `data_gaps[]` — text liber, se păstrează pentru audit.
 
 ### `report`
-- `headline` — **maxim 160 de caractere**, e primul lucru pe care-l citesc.
-  Concluzia, nu introducerea. Model bun:
-  „Vineri 16,9k lei net, −3,7k vs săpt. trecută; 80% din minus la Astur.
-  Cash-ul acoperă de 1,7× plățile pe 7 zile."
+- `headline` — **maxim 80 de caractere**, e primul lucru pe care-l citesc, pe un
+  rând, pe telefon. Un singur mesaj. Dacă nu încape, nu e o concluzie. Model bun:
+  „Vânzări −18% față de vinerea trecută. Astur trage în jos."
 - `status_light`: `green` | `yellow` | `red`. Roșu înseamnă *trebuie făcut ceva
   azi*, nu *cifra a scăzut*.
-- `body_md` — raportul întreg. Se afișează ca markdown: titluri (`#`–`####`),
-  liste, tabele `|…|`, `**îngroșat**`. HTML-ul **nu** se interpretează.
-- `kpis` — vezi mai jos, e partea unde se greșește cel mai ușor.
+- `body_md` — raportul întreg, argumentarea. **Nu mai e ce se citește prima
+  dată**: stă sub un buton „Raport complet". Se afișează ca markdown: titluri
+  (`#`–`####`), liste, tabele `|…|`, `**îngroșat**`. HTML-ul **nu** se interpretează.
+- `cards` — casetele, vezi mai jos. Ele sunt raportul, practic.
+- `decisions` — întrebările cu răspuns da/nu.
+- `kpis` — rămâne, pentru rapoartele în formatul vechi. Dacă trimiți `cards`,
+  pagina le arată pe ele și `kpis` nu se mai vede.
 
-### `kpis` — formatul exact
+### `cards` — casetele raportului
+
+Aici se uită ei dimineața. Maxim 8, se afișează primele 6; ordinea în care le
+trimiți e ordinea în care apar, deci pune prima cifra care contează cel mai mult.
+
+```json
+{
+  "id": "astur",
+  "title": "Astur",
+  "value": 6397,
+  "unit": "RON",
+  "delta_abs": -2922,
+  "delta_pct": -31.4,
+  "delta_label": "vs vinerea trecută",
+  "light": "red",
+  "verdict": "34 de clienți mai puțin în sală.",
+  "location_id": 1,
+  "details_md": "| | |\n|---|---|\n| Sală | 5,9k vs 8,1k |"
+}
+```
+
+| câmp | obligatoriu | limite și ce face |
+|------|-------------|-------------------|
+| `id` | da | **unic în raport**; `decisions.card_id` se leagă de el |
+| `title` | da | ≤ 30 de caractere, altfel se rupe pe telefon |
+| `value` | da | cifra mare. RON se scurtează singur: 16900 → „16,9k lei", 405095 → „405k lei" |
+| `unit` | da | `RON` \| `pct` \| `count` \| `days` |
+| `delta_abs` | nu | aceeași unitate; apare ca „↓ 2,9k" |
+| `delta_pct` | nu | apare ca „−31%" |
+| `delta_label` | nu | ≤ 40; textul de după diferență, de ex. „vs vinerea trecută" |
+| `light` | da | `green` \| `yellow` \| `red` — banda din stânga și culoarea liniei de diferență |
+| `verdict` | da | **≤ 60 de caractere, o singură frază.** Ce înseamnă cifra, nu ce este ea |
+| `location_id` | nu | 1, 2 sau lipsă |
+| `details_md` | nu | markdown, se vede doar la clic |
+
+Pentru `details_md`, tabelele **fără antet** arată cel mai bine — prima coloană
+e eticheta, a doua valoarea, aliniată la dreapta:
+
+```
+| | |
+|---|---|
+| Sală (cu TVA) | 5,9k vs 8,1k |
+| Bon mediu sală | ~101 vs ~88 lei |
+```
+
+Despre `verdict`: „Vânzări 6.397 lei" nu e verdict, e aceeași cifră scrisă cu
+litere. „34 de clienți mai puțin în sală" e verdict — spune de unde vine minusul.
+
+### `decisions` — întrebările
+
+Maxim 5. Apar sub casete, cu butoane Da / Nu.
+
+```json
+{
+  "id": "astur-exceptie-2711",
+  "question": "Vinerea trecută la Astur a fost o excepție (grup, meci)?",
+  "impact_ron": 2300,
+  "card_id": "astur"
+}
+```
+
+- `question` ≤ 120 de caractere, **întrebare la care se răspunde da sau nu**.
+  „Ce facem cu Astur?" nu e întrebare bună.
+- `card_id` trebuie să fie id-ul unei casete din **acest** raport, altfel
+  răspunsul vine cu 400.
+- Răspunsul se salvează ca decizie și apare la `/context` în
+  `recent_decisions`, cu `question_id` egal cu `id`-ul de aici. Așa știi la ce
+  ți s-a răspuns. Dacă se răzgândesc, răspunsul se **schimbă**, nu se dublează.
+
+### `kpis` — formatul vechi (se folosește doar fără `cards`)
 
 **Nu trimite numere goale.** Fiecare indicator e un obiect:
 
@@ -170,6 +243,18 @@ decât sufixul. Dacă totuși pui sufix în cheie, tabloul recunoaște `_dr`,
 
 Pe prima pagină apar **maxim 6 indicatori**, în ordinea în care îi trimiți. Pune
 primele cifrele care contează dimineața, nu tot ce ai calculat.
+
+### Dacă payload-ul e greșit
+
+Răspunsul e 400 și îți spune pe ce câmp, nu doar că a picat:
+
+```json
+{ "error": "invalid_payload",
+  "message": "report.cards.1.verdict: String must contain at most 60 character(s)",
+  "fields": [ { "camp": "report.cards.1.verdict", "problema": "…" } ] }
+```
+
+Corectează și retrimite — nu marca raportul „partial" pentru o eroare de format.
 
 ### `metrics[]` — altceva decât `kpis`
 

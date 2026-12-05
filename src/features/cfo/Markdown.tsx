@@ -27,26 +27,43 @@ function Tabel({ randuri }: { randuri: string[] }) {
   // rândul de separare (|---|---|) nu se afișează
   const corp = rest.filter((r) => !/^\|?[\s:|-]+\|?$/.test(r))
 
+  // Tabelele din detaliile unei casete se scriu fără antet (`| | |`), pentru că
+  // „Ce" și „Cât" n-ar spune nimic. Un antet gol ar lăsa doar un rând de aer în
+  // capul tabelului, așa că nu-l mai desenăm — și atunci valorile stau la
+  // dreapta, ca să se citească în coloană.
+  const capGol = celule(cap).every((c) => c === '')
+  const coloane = Math.max(...corp.map((r) => celule(r).length), celule(cap).length)
+
   return (
     <div className="my-3 overflow-x-auto">
       <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr>
-            {celule(cap).map((c, i) => (
-              <th key={i} className="border-b border-[var(--linie)] px-2 py-1.5 text-left font-medium text-[var(--text-2)]">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {!capGol && (
+          <thead>
+            <tr>
+              {celule(cap).map((c, i) => (
+                <th key={i} className="border-b border-[var(--linie)] px-2 py-1.5 text-left font-medium text-[var(--text-2)]">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {corp.map((r, ri) => (
             <tr key={ri}>
-              {celule(r).map((c, ci) => (
-                <td key={ci} className="border-b border-[var(--linie)] px-2 py-1.5 align-top text-[var(--text-2)]">
-                  {inline(c, ci)}
-                </td>
-              ))}
+              {celule(r).map((c, ci) => {
+                const laDreapta = capGol && ci === coloane - 1 && coloane > 1
+                return (
+                  <td
+                    key={ci}
+                    className={`border-b border-[var(--linie)] px-2 py-1.5 align-top text-[var(--text-2)] ${
+                      laDreapta ? 'cifre text-right whitespace-nowrap' : ''
+                    }`}
+                  >
+                    {inline(c, ci)}
+                  </td>
+                )
+              })}
             </tr>
           ))}
         </tbody>

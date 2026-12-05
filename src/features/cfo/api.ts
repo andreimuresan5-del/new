@@ -43,6 +43,31 @@ export interface Recommendation {
   created_at: string
 }
 
+export type Unitate = 'RON' | 'pct' | 'count' | 'days'
+
+// O casetă din raport: o cifră, cât s-a schimbat și ce înseamnă. `details_md`
+// se deschide la clic — nu se arată din start, altfel grila redevine un raport.
+export interface Caseta {
+  id: string
+  title: string
+  value: number
+  unit: Unitate
+  delta_abs?: number | null
+  delta_pct?: number | null
+  delta_label?: string
+  light: Severity
+  verdict: string
+  location_id?: number | null
+  details_md?: string
+}
+
+export interface Intrebare {
+  id: string
+  question: string
+  impact_ron?: number | null
+  card_id?: string
+}
+
 export interface Report {
   id: string
   kind: 'daily' | 'weekly' | 'monthly' | 'adhoc'
@@ -52,6 +77,8 @@ export interface Report {
   status_light: Severity
   body_md: string
   kpis: Record<string, unknown>
+  cards: Caseta[]
+  decisions: Intrebare[]
   created_at: string
 }
 
@@ -106,7 +133,7 @@ export function useReports(kind?: Report['kind']) {
     queryFn: async () => {
       let q = supabase
         .from('cfo_reports')
-        .select('id, kind, period_start, period_end, headline, status_light, body_md, kpis, created_at')
+        .select('id, kind, period_start, period_end, headline, status_light, body_md, kpis, cards, decisions, created_at')
         .order('period_end', { ascending: false })
       if (kind) q = q.eq('kind', kind)
       const { data, error } = await q.limit(60)
@@ -122,7 +149,7 @@ export function useLatestDaily() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cfo_reports')
-        .select('id, kind, period_start, period_end, headline, status_light, body_md, kpis, created_at')
+        .select('id, kind, period_start, period_end, headline, status_light, body_md, kpis, cards, decisions, created_at')
         .eq('kind', 'daily')
         .order('period_end', { ascending: false })
         .limit(1)
@@ -143,6 +170,59 @@ export function useContextRules() {
         .order('created_at')
       if (error) throw error
       return data as ContextRule[]
+    },
+  })
+}
+
+// Răspunsurile la întrebările din raport (butoanele Da / Nu).
+export interface RaspunsIntrebare {
+  question_id: string
+  decision: 'approved' | 'rejected'
+  decided_by: string
+  created_at: string
+}
+
+export function useRaspunsuri(reportId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['cfo_decisions', 'raport', reportId],
+    enabled: !!reportId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cfo_decisions')
+        .select('question_id, decision, decided_by, created_at')
+        .eq('report_id', reportId!)
+        .not('question_id', 'is', null)
+      if (error) throw error
+      return data as RaspunsIntrebare[]
+    },
+  })
+}
+
+export function useRaspundeLaIntrebare() {
+  const { profile } = useAuth()
+  const queryClient = useQueryClient()
+  const cine = (profile?.name ?? 'necunoscut').toLowerCase()
+
+  return useMutation({
+    mutationFn: async (input: {
+      reportId: string
+      intrebare: Intrebare
+      raspuns: 'approved' | 'rejected'
+    }) => {
+      // Upsert, nu insert: dacă se răzgândesc, se schimbă răspunsul. Două
+      // decizii contrare pe aceeași întrebare ar minți agentul la /context.
+      const { error } = await supabase.from('cfo_decisions').upsert({
+        report_id: input.reportId,
+        question_id: input.intrebare.id,
+        question: input.intrebare.question,
+        impact_ron: input.intrebare.impact_ron ?? null,
+        decided_by: cine,
+        decision: input.raspuns,
+      }, { onConflict: 'report_id,question_id' })
+      if (error) throw error
+    },
+    onSuccess: (_d, input) => {
+      void queryClient.invalidateQueries({ queryKey: ['cfo_decisions', 'raport', input.reportId] })
     },
   })
 }
