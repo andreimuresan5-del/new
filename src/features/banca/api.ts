@@ -8,7 +8,10 @@ export interface Institution {
   psu_type: string
   consent_expires_at: string | null
   last_synced_at: string | null
+  is_manual: boolean
 }
+
+export type AccountType = 'checking' | 'savings' | 'credit_line' | 'loan' | 'cash'
 
 export interface Account {
   id: string
@@ -16,10 +19,15 @@ export interface Account {
   name: string
   iban: string | null
   currency: string
+  account_type: AccountType
   current_balance: number | null
   include_in_total: boolean
+  is_manual: boolean
   updated_at: string
 }
+
+// Creditele sunt datorii. Nu se adună la banii din conturi, se arată separat.
+export const DATORII: AccountType[] = ['loan', 'credit_line']
 
 export interface Aspsp {
   name: string
@@ -69,7 +77,7 @@ export function useInstitutions() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('bank_institutions')
-        .select('id, name, status, psu_type, consent_expires_at, last_synced_at')
+        .select('id, name, status, psu_type, consent_expires_at, last_synced_at, is_manual')
         .order('name')
       if (error) throw error
       return data as Institution[]
@@ -83,7 +91,7 @@ export function useAccounts() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('bank_accounts')
-        .select('id, institution_id, name, iban, currency, current_balance, include_in_total, updated_at')
+        .select('id, institution_id, name, iban, currency, account_type, current_balance, include_in_total, is_manual, updated_at')
         .order('name')
       if (error) throw error
       return data as Account[]
@@ -167,6 +175,96 @@ export function useSync() {
       queryClient.invalidateQueries({ queryKey: ['bank_transactions'] })
     },
   })
+}
+
+// ---------------------------------------------------------------- conturi manuale
+
+export function useAddManualAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      banca: string
+      cont: string
+      tip: AccountType
+      currency: string
+      sold: number
+    }) => {
+      // Refolosim banca dacă există deja una manuală cu același nume.
+      const { data: existing } = await supabase
+        .from('bank_institutions')
+        .select('id')
+        .eq('name', input.banca)
+        .eq('is_manual', true)
+        .maybeSingle()
+
+      let institutionId = existing?.id as string | undefined
+      if (!institutionId) {
+        const { data, error } = await supabase
+          .from('bank_institutions')
+          .insert({ name: input.banca, is_manual: true, status: 'active' })
+          .select('id')
+          .single()
+        if (error) throw error
+        institutionId = data.id
+      }
+
+      const { data: cont, error } = await supabase
+        .from('bank_accounts')
+        .insert({
+          institution_id: institutionId,
+          name: input.cont,
+          account_type: input.tip,
+          currency: input.currency,
+          current_balance: input.sold,
+          is_manual: true,
+          // Datoriile nu se adună la banii din conturi.
+          include_in_total: !DATORII.includes(input.tip),
+        })
+        .select('id')
+        .single()
+      if (error) throw error
+
+      await supabase.from('bank_balances_history')
+        .insert({ account_id: cont.id, balance: input.sold })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bank_institutions'] })
+      queryClient.invalidateQueries({ queryKey: ['bank_accounts'] })
+    },
+  })
+}
+
+export function useUpdateManualBalance() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { id: string; sold: number }) => {
+      const { error } = await supabase
+        .from('bank_accounts')
+        .update({ current_balance: input.sold, updated_at: new Date().toISOString() })
+        .eq('id', input.id)
+      if (error) throw error
+      // Și în istoric, ca să existe o curbă și pe cifrele scrise de om.
+      await supabase.from('bank_balances_history')
+        .insert({ account_id: input.id, balance: input.sold })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bank_accounts'] }),
+  })
+}
+
+export function useDeleteManualAccount() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('bank_accounts').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bank_accounts'] }),
+  })
+}
+
+// Câte zile au trecut de când a fost scris soldul unui cont manual.
+export function zileDeLaActualizare(updatedAt: string): number {
+  return Math.floor((Date.now() - new Date(updatedAt).getTime()) / 86_400_000)
 }
 
 export function zileRamase(consentExpiresAt: string | null): number | null {

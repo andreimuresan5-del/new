@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useAccounts, useInstitutions, zileRamase } from '../banca/api'
+import { DATORII, useAccounts, useInstitutions, zileRamase } from '../banca/api'
 import { useAlerts, useLatestDaily, useRecommendations } from '../cfo/api'
 import { Bec, bani, perioada } from '../cfo/ui'
 
@@ -14,7 +14,7 @@ export function OwnerDashboardPage() {
 
   const conturi = accounts.data ?? []
   const totalRon = conturi
-    .filter((a) => a.include_in_total && a.currency === 'RON')
+    .filter((a) => a.include_in_total && a.currency === 'RON' && !DATORII.includes(a.account_type))
     .reduce((s, a) => s + (a.current_balance ?? 0), 0)
 
   const rosii = (alerte.data ?? []).filter((a) => a.severity === 'red')
