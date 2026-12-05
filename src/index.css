@@ -1,11 +1,54 @@
 @import "tailwindcss";
 
+/* Tabloul firmei — Drunken Rat SRL.
+   Aplicație internă, folosită pe laptop și pe telefon, de doi oameni.
+   Tonul e sobru: cifrele trebuie să iasă în față, nu interfața.
+
+   Culoarea se folosește cu zgârcenie și cu înțeles:
+   — verde / chihlimbar / roșu NUMAI pentru stare (alerte, praguri);
+   — albastru și portocaliu NUMAI pentru seriile din grafic.
+   Nu se amestecă. Banii care ies nu sunt roșii: salariile și furnizorii nu
+   sunt o nenorocire, iar roșul trebuie să însemne un singur lucru. */
+
 :root {
   color-scheme: light;
+
+  --fundal: #f6f7f9;
+  --card: #ffffff;
+  --linie: #e6e8ec;
+  --linie-tare: #d3d7de;
+
+  --text: #16181d;
+  --text-2: #5b616e;
+  --text-3: #8b909c;
+
+  --accent: #16181d;
+
+  /* stare — fixe, niciodată refolosite pentru altceva */
+  --bun: #008a17;
+  --atentie: #c77700;
+  --grav: #d93025;
+
+  --bun-fundal: #e8f5e9;
+  --atentie-fundal: #fdf3e2;
+  --grav-fundal: #fdeceb;
+
+  /* seriile din grafic */
+  --serie-1: #257de0;
+  --serie-2: #f47230;
 }
 
 body {
   margin: 0;
   min-height: 100svh;
+  background: var(--fundal);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cifrele se citesc în coloană: aliniate, cu aceeași lățime per cifră. */
+.cifre {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }

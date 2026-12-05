@@ -14,7 +14,7 @@ function inline(text: string, key: number): ReactNode {
     <span key={key}>
       {parts.map((p, i) =>
         p.startsWith('**') && p.endsWith('**')
-          ? <strong key={i} className="font-semibold text-gray-900">{p.slice(2, -2)}</strong>
+          ? <strong key={i} className="font-semibold text-[var(--text)]">{p.slice(2, -2)}</strong>
           : <span key={i}>{p}</span>,
       )}
     </span>
@@ -33,7 +33,7 @@ function Tabel({ randuri }: { randuri: string[] }) {
         <thead>
           <tr>
             {celule(cap).map((c, i) => (
-              <th key={i} className="border-b border-gray-200 px-2 py-1.5 text-left font-medium text-gray-500">
+              <th key={i} className="border-b border-[var(--linie)] px-2 py-1.5 text-left font-medium text-[var(--text-2)]">
                 {c}
               </th>
             ))}
@@ -43,7 +43,7 @@ function Tabel({ randuri }: { randuri: string[] }) {
           {corp.map((r, ri) => (
             <tr key={ri}>
               {celule(r).map((c, ci) => (
-                <td key={ci} className="border-b border-gray-100 px-2 py-1.5 align-top text-gray-700">
+                <td key={ci} className="border-b border-[var(--linie)] px-2 py-1.5 align-top text-[var(--text-2)]">
                   {inline(c, ci)}
                 </td>
               ))}
@@ -66,7 +66,7 @@ export function Markdown({ text }: { text: string }) {
   const inchideListe = () => {
     if (listaBullet.length) {
       out.push(
-        <ul key={`ul${out.length}`} className="my-2 list-disc space-y-1 pl-5 text-sm text-gray-700">
+        <ul key={`ul${out.length}`} className="my-2 list-disc space-y-1 pl-5 text-sm text-[var(--text-2)]">
           {listaBullet.map((l, i) => <li key={i}>{inline(l, i)}</li>)}
         </ul>,
       )
@@ -74,7 +74,7 @@ export function Markdown({ text }: { text: string }) {
     }
     if (listaNum.length) {
       out.push(
-        <ol key={`ol${out.length}`} className="my-2 list-decimal space-y-1 pl-5 text-sm text-gray-700">
+        <ol key={`ol${out.length}`} className="my-2 list-decimal space-y-1 pl-5 text-sm text-[var(--text-2)]">
           {listaNum.map((l, i) => <li key={i}>{inline(l, i)}</li>)}
         </ol>,
       )
@@ -97,8 +97,8 @@ export function Markdown({ text }: { text: string }) {
       inchideListe()
       const nivel = h[1].length
       const cls = nivel <= 2
-        ? 'mt-5 mb-2 text-base font-semibold text-gray-900'
-        : 'mt-4 mb-1 text-sm font-semibold text-gray-900'
+        ? 'mt-5 mb-2 text-base font-semibold text-[var(--text)]'
+        : 'mt-4 mb-1 text-sm font-semibold text-[var(--text)]'
       out.push(<p key={out.length} className={cls}>{inline(h[2], 0)}</p>)
       continue
     }
@@ -112,7 +112,7 @@ export function Markdown({ text }: { text: string }) {
     if (l.trim() === '') { inchideListe(); continue }
 
     inchideListe()
-    out.push(<p key={out.length} className="my-2 text-sm leading-relaxed text-gray-700">{inline(l, 0)}</p>)
+    out.push(<p key={out.length} className="my-2 text-sm leading-relaxed text-[var(--text-2)]">{inline(l, 0)}</p>)
   }
 
   inchideListe()

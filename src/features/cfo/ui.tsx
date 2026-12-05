@@ -17,9 +17,9 @@ export function perioada(start: string, end: string): string {
 }
 
 const culoare: Record<Severity, string> = {
-  red: 'bg-red-500',
-  yellow: 'bg-amber-400',
-  green: 'bg-green-500',
+  red: 'bg-[var(--grav)]',
+  yellow: 'bg-[var(--atentie)]',
+  green: 'bg-[var(--bun)]',
 }
 
 export function Bec({ nivel, className = '' }: { nivel: Severity; className?: string }) {
@@ -28,8 +28,8 @@ export function Bec({ nivel, className = '' }: { nivel: Severity; className?: st
 
 export function Gol({ text }: { text: string }) {
   return (
-    <div className="mt-6 rounded-lg border border-dashed border-gray-300 p-8 text-center">
-      <p className="text-sm text-gray-500">{text}</p>
+    <div className="mt-6 rounded-lg border border-dashed border-[var(--linie-tare)] p-8 text-center">
+      <p className="text-sm text-[var(--text-2)]">{text}</p>
     </div>
   )
 }

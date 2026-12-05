@@ -9,20 +9,20 @@ function Card({ a }: { a: Alert }) {
   const deschisa = a.status === 'new' || a.status === 'seen'
 
   return (
-    <li className="rounded-lg border border-gray-200 bg-white p-4">
+    <li className="rounded-xl border border-[var(--linie)] bg-[var(--card)] p-4">
       <div className="flex items-start gap-3">
         <Bec nivel={a.severity} className="mt-1.5" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-gray-900">{a.title}</p>
-          <p className="mt-1 text-sm text-gray-600">{a.message}</p>
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="text-sm font-semibold text-[var(--text)]">{a.title}</p>
+          <p className="mt-1 text-sm text-[var(--text-2)]">{a.message}</p>
+          <p className="mt-2 text-xs text-[var(--text-3)]">
             {ziua(a.created_at)}
             {a.location_id ? ` · ${LOCATII[a.location_id] ?? `locația ${a.location_id}`}` : ''}
             {a.amount_ron != null ? ` · ${bani(a.amount_ron)}` : ''}
           </p>
 
           {!deschisa && (
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-[var(--text-2)]">
               {a.status === 'resolved' ? 'Rezolvată' : 'Ignorată'}
               {a.acknowledged_by ? ` de ${a.acknowledged_by}` : ''}
               {a.resolution_note ? ` — ${a.resolution_note}` : ''}
@@ -36,7 +36,7 @@ function Card({ a }: { a: Alert }) {
                   type="button"
                   disabled={set.isPending}
                   onClick={() => set.mutate({ id: a.id, status: 'seen' })}
-                  className="rounded-md border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:border-gray-900 disabled:opacity-50"
+                  className="rounded-md border border-[var(--linie)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-2)] hover:border-[var(--linie-tare)] disabled:opacity-50"
                 >
                   Am văzut
                 </button>
@@ -45,7 +45,7 @@ function Card({ a }: { a: Alert }) {
                 type="button"
                 disabled={set.isPending}
                 onClick={() => setScrieNota((v) => !v)}
-                className="rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                className="rounded-md bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-black/80 disabled:opacity-50"
               >
                 Rezolvată
               </button>
@@ -53,7 +53,7 @@ function Card({ a }: { a: Alert }) {
                 type="button"
                 disabled={set.isPending}
                 onClick={() => set.mutate({ id: a.id, status: 'dismissed' })}
-                className="text-xs font-medium text-gray-400 hover:text-gray-900"
+                className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--text)]"
               >
                 Nu e o problemă
               </button>
@@ -67,7 +67,7 @@ function Card({ a }: { a: Alert }) {
                 onChange={(e) => setNota(e.target.value)}
                 rows={2}
                 placeholder="Ce s-a făcut (opțional)"
-                className="w-full rounded-md border border-gray-200 p-2 text-sm"
+                className="w-full rounded-md border border-[var(--linie)] p-2 text-sm"
               />
               <div className="mt-2 flex gap-2">
                 <button
@@ -78,14 +78,14 @@ function Card({ a }: { a: Alert }) {
                       onSuccess: () => { setScrieNota(false); setNota('') },
                     })
                   }
-                  className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+                  className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-black/80 disabled:opacity-50"
                 >
                   Salvează
                 </button>
                 <button
                   type="button"
                   onClick={() => setScrieNota(false)}
-                  className="text-xs font-medium text-gray-500 hover:text-gray-900"
+                  className="text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
                 >
                   Renunță
                 </button>
@@ -103,22 +103,22 @@ export function AlertePage() {
   const { data, isLoading } = useAlerts(doarDeschise)
 
   return (
-    <div className="mx-auto max-w-3xl p-4 pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-16 sm:px-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900">Alerte</h1>
-          <p className="mt-1 text-sm text-gray-500">Ce a găsit agentul și așteaptă o reacție.</p>
+          <h1 className="text-xl font-semibold text-[var(--text)]">Alerte</h1>
+          <p className="mt-1 text-sm text-[var(--text-2)]">Ce a găsit agentul și așteaptă o reacție.</p>
         </div>
         <button
           type="button"
           onClick={() => setDoarDeschise((v) => !v)}
-          className="shrink-0 rounded-md border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:border-gray-900"
+          className="shrink-0 rounded-md border border-[var(--linie)] px-3 py-2 text-sm font-medium text-[var(--text-2)] hover:border-[var(--linie-tare)]"
         >
           {doarDeschise ? 'Arată-le pe toate' : 'Doar cele deschise'}
         </button>
       </div>
 
-      {isLoading && <p className="mt-6 text-sm text-gray-500">Se încarcă…</p>}
+      {isLoading && <p className="mt-6 text-sm text-[var(--text-2)]">Se încarcă…</p>}
 
       {!isLoading && (data ?? []).length === 0 && (
         <Gol text={doarDeschise ? 'Nicio alertă deschisă.' : 'Nicio alertă încă.'} />

@@ -24,28 +24,28 @@ function Card({ r }: { r: Recommendation }) {
   const nedecisa = r.status === 'proposed'
 
   return (
-    <li className="rounded-lg border border-gray-200 bg-white p-4">
+    <li className="rounded-xl border border-[var(--linie)] bg-[var(--card)] p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${cat.clasa}`}>{cat.nume}</span>
         {r.location_id && (
-          <span className="text-xs text-gray-400">{LOCATII[r.location_id] ?? `locația ${r.location_id}`}</span>
+          <span className="text-xs text-[var(--text-3)]">{LOCATII[r.location_id] ?? `locația ${r.location_id}`}</span>
         )}
         {!nedecisa && (
-          <span className="text-xs font-medium text-gray-500">
+          <span className="text-xs font-medium text-[var(--text-2)]">
             {STARI[r.status] ?? r.status}
             {r.decided_by ? ` de ${r.decided_by}` : ''}
           </span>
         )}
       </div>
 
-      <p className="mt-2 text-sm font-semibold text-gray-900">{r.title}</p>
-      <p className="mt-1 text-sm text-gray-600">{r.rationale}</p>
+      <p className="mt-2 text-sm font-semibold text-[var(--text)]">{r.title}</p>
+      <p className="mt-1 text-sm text-[var(--text-2)]">{r.rationale}</p>
 
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-500">
+      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-[var(--text-2)]">
         {r.impact_ron_month != null && (
           <div>
             <dt className="inline">Impact: </dt>
-            <dd className="inline font-medium text-gray-900">{bani(r.impact_ron_month)}/lună</dd>
+            <dd className="inline font-medium text-[var(--text)]">{bani(r.impact_ron_month)}/lună</dd>
           </div>
         )}
         {r.effort && <div><dt className="inline">Efort: </dt><dd className="inline">{r.effort}</dd></div>}
@@ -54,14 +54,14 @@ function Card({ r }: { r: Recommendation }) {
         {r.due_date && <div><dt className="inline">Până la: </dt><dd className="inline">{ziua(r.due_date)}</dd></div>}
       </dl>
 
-      {r.impact_note && <p className="mt-2 text-xs text-gray-400">{r.impact_note}</p>}
+      {r.impact_note && <p className="mt-2 text-xs text-[var(--text-3)]">{r.impact_note}</p>}
 
-      <p className="mt-3 rounded-md bg-gray-50 p-3 text-sm font-medium text-gray-900">
+      <p className="mt-3 rounded-md bg-black/[0.03] p-3 text-sm font-medium text-[var(--text)]">
         {r.decision_needed}
       </p>
 
       {r.decision_note && (
-        <p className="mt-2 text-xs text-gray-500">Notă la decizie: {r.decision_note}</p>
+        <p className="mt-2 text-xs text-[var(--text-2)]">Notă la decizie: {r.decision_note}</p>
       )}
 
       {r.outcome && (
@@ -76,14 +76,14 @@ function Card({ r }: { r: Recommendation }) {
           <button
             type="button"
             onClick={() => setDeschis('approved')}
-            className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700"
+            className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-black/80"
           >
             Aprob
           </button>
           <button
             type="button"
             onClick={() => setDeschis('rejected')}
-            className="rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-gray-900"
+            className="rounded-md border border-[var(--linie)] px-3 py-1.5 text-xs font-medium text-[var(--text-2)] hover:border-[var(--linie-tare)]"
           >
             Resping
           </button>
@@ -97,7 +97,7 @@ function Card({ r }: { r: Recommendation }) {
             onChange={(e) => setNota(e.target.value)}
             rows={2}
             placeholder={deschis === 'rejected' ? 'De ce nu (ajută agentul să nu re-propună)' : 'Notă (opțional)'}
-            className="w-full rounded-md border border-gray-200 p-2 text-sm"
+            className="w-full rounded-md border border-[var(--linie)] p-2 text-sm"
           />
           <div className="mt-2 flex gap-2">
             <button
@@ -108,20 +108,20 @@ function Card({ r }: { r: Recommendation }) {
                   onSuccess: () => { setDeschis(null); setNota('') },
                 })
               }
-              className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+              className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-white hover:bg-black/80 disabled:opacity-50"
             >
               {deschis === 'approved' ? 'Aprob' : 'Resping'}
             </button>
             <button
               type="button"
               onClick={() => setDeschis(null)}
-              className="text-xs font-medium text-gray-500 hover:text-gray-900"
+              className="text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
             >
               Renunță
             </button>
           </div>
           {deschis === 'approved' && (
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-[var(--text-3)]">
               Agentul verifică rezultatul peste 30 de zile și îl scrie aici.
             </p>
           )}
@@ -137,25 +137,25 @@ export function RecomandariPage() {
   const restul = (data ?? []).filter((r) => r.status !== 'proposed')
 
   return (
-    <div className="mx-auto max-w-3xl p-4 pb-16">
-      <h1 className="text-xl font-semibold text-gray-900">Recomandări</h1>
-      <p className="mt-1 text-sm text-gray-500">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-16 sm:px-6">
+      <h1 className="text-xl font-semibold text-[var(--text)]">Recomandări</h1>
+      <p className="mt-1 text-sm text-[var(--text-2)]">
         Fiecare vine cu o întrebare concretă. Decizia o luați tu sau Alex, și rămâne scrisă.
       </p>
 
-      {isLoading && <p className="mt-6 text-sm text-gray-500">Se încarcă…</p>}
+      {isLoading && <p className="mt-6 text-sm text-[var(--text-2)]">Se încarcă…</p>}
       {!isLoading && (data ?? []).length === 0 && <Gol text="Nicio recomandare încă." />}
 
       {nedecise.length > 0 && (
         <>
-          <h2 className="mt-6 text-sm font-semibold text-gray-900">Așteaptă decizie</h2>
+          <h2 className="mt-6 text-sm font-semibold text-[var(--text)]">Așteaptă decizie</h2>
           <ul className="mt-3 space-y-3">{nedecise.map((r) => <Card key={r.id} r={r} />)}</ul>
         </>
       )}
 
       {restul.length > 0 && (
         <>
-          <h2 className="mt-8 text-sm font-semibold text-gray-900">Decise</h2>
+          <h2 className="mt-8 text-sm font-semibold text-[var(--text)]">Decise</h2>
           <ul className="mt-3 space-y-3">{restul.map((r) => <Card key={r.id} r={r} />)}</ul>
         </>
       )}

@@ -21,47 +21,47 @@ export function ContManualDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
-      <div className="max-h-[85svh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+      <div className="max-h-[85svh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-[var(--card)] p-5 sm:rounded-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Cont ținut manual</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <h2 className="text-lg font-semibold text-[var(--text)]">Cont ținut manual</h2>
+            <p className="mt-1 text-sm text-[var(--text-2)]">
               Pentru băncile care nu se pot lega automat. Soldul îl scrii tu, și rămâne așa până
               îl schimbi.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="text-sm text-gray-500 hover:text-gray-900">
+          <button type="button" onClick={onClose} className="text-sm text-[var(--text-2)] hover:text-[var(--text)]">
             Închide
           </button>
         </div>
 
-        <label className="mt-5 block text-sm font-medium text-gray-700">Banca</label>
+        <label className="mt-5 block text-sm font-medium text-[var(--text-2)]">Banca</label>
         <input
           value={banca}
           onChange={(e) => setBanca(e.target.value)}
           placeholder="ProCredit"
-          className="mt-1 w-full rounded-md border border-gray-200 p-2 text-sm"
+          className="mt-1 w-full rounded-md border border-[var(--linie)] p-2 text-sm"
         />
 
-        <label className="mt-4 block text-sm font-medium text-gray-700">Cum îi spui contului</label>
+        <label className="mt-4 block text-sm font-medium text-[var(--text-2)]">Cum îi spui contului</label>
         <input
           value={cont}
           onChange={(e) => setCont(e.target.value)}
           placeholder="Credit investiții"
-          className="mt-1 w-full rounded-md border border-gray-200 p-2 text-sm"
+          className="mt-1 w-full rounded-md border border-[var(--linie)] p-2 text-sm"
         />
 
-        <label className="mt-4 block text-sm font-medium text-gray-700">Ce fel de cont e</label>
+        <label className="mt-4 block text-sm font-medium text-[var(--text-2)]">Ce fel de cont e</label>
         <select
           value={tip}
           onChange={(e) => setTip(e.target.value as AccountType)}
-          className="mt-1 w-full rounded-md border border-gray-200 p-2 text-sm"
+          className="mt-1 w-full rounded-md border border-[var(--linie)] p-2 text-sm"
         >
           {TIPURI.map((t) => <option key={t.cheie} value={t.cheie}>{t.nume}</option>)}
         </select>
-        <p className="mt-1 text-xs text-gray-400">{ales.explicatie}</p>
+        <p className="mt-1 text-xs text-[var(--text-3)]">{ales.explicatie}</p>
 
-        <label className="mt-4 block text-sm font-medium text-gray-700">
+        <label className="mt-4 block text-sm font-medium text-[var(--text-2)]">
           {tip === 'loan' || tip === 'credit_line' ? 'Cât mai e de plată, în lei' : 'Soldul, în lei'}
         </label>
         <input
@@ -69,7 +69,7 @@ export function ContManualDialog({ onClose }: { onClose: () => void }) {
           value={sold}
           onChange={(e) => setSold(e.target.value)}
           placeholder="0"
-          className="mt-1 w-full rounded-md border border-gray-200 p-2 text-sm"
+          className="mt-1 w-full rounded-md border border-[var(--linie)] p-2 text-sm"
         />
 
         {adauga.isError && (
@@ -87,7 +87,7 @@ export function ContManualDialog({ onClose }: { onClose: () => void }) {
               { onSuccess: onClose },
             )
           }
-          className="mt-5 w-full rounded-md bg-gray-900 py-2.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+          className="mt-5 w-full rounded-md bg-[var(--accent)] py-2.5 text-sm font-medium text-white hover:bg-black/80 disabled:opacity-50"
         >
           {adauga.isPending ? 'Se salvează…' : 'Adaugă'}
         </button>

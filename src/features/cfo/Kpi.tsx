@@ -114,11 +114,11 @@ export function KpiRand({ cheie, brut }: { cheie: string; brut: unknown }) {
     <div className="flex items-start gap-2">
       {obiect?.light && <Bec nivel={obiect.light} className="mt-1.5" />}
       <div className="min-w-0">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[var(--text-2)]">
           {nume}{locatieFinala ? ` · ${locatieFinala}` : ''}
         </p>
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-          <span className="text-sm font-semibold text-gray-900">{valoare}</span>
+          <span className="text-sm font-semibold text-[var(--text)]">{valoare}</span>
           {typeof variatie === 'number' && Number.isFinite(variatie) && <Variatie pct={variatie} />}
         </p>
       </div>

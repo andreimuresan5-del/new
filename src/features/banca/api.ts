@@ -94,7 +94,12 @@ export function useAccounts() {
         .select('id, institution_id, name, iban, currency, account_type, current_balance, include_in_total, is_manual, updated_at')
         .order('name')
       if (error) throw error
-      return data as Account[]
+      // Postgres trimite `numeric` ca text ("405095.06"). Lăsat așa, o adunare
+      // de solduri lipește textele unul de altul și totalul iese NaN.
+      return (data ?? []).map((a) => ({
+        ...a,
+        current_balance: a.current_balance == null ? null : Number(a.current_balance),
+      })) as Account[]
     },
   })
 }

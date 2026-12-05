@@ -31,3 +31,5 @@ supabase/.temp
 
 # Secrete Edge Functions (local)
 supabase/functions/.env
+.preview/
+vite.config.preview.ts

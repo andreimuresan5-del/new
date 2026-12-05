@@ -91,7 +91,11 @@ export function useRecommendations() {
         .order('created_at', { ascending: false })
         .limit(100)
       if (error) throw error
-      return data as Recommendation[]
+      // `numeric` vine ca text; adunat ca atare, impactul total iese NaN.
+      return (data ?? []).map((r) => ({
+        ...r,
+        impact_ron_month: r.impact_ron_month == null ? null : Number(r.impact_ron_month),
+      })) as Recommendation[]
     },
   })
 }
