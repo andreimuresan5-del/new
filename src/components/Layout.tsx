@@ -2,30 +2,26 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-2 text-sm font-medium rounded-md ${
+  `px-3 py-2 text-sm font-medium rounded-md whitespace-nowrap ${
     isActive ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'
   }`
 
 export function Layout() {
   const { profile, signOut } = useAuth()
+  const owner = profile?.role === 'owner'
 
   return (
     <div className="min-h-svh bg-gray-50">
       <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <nav className="flex gap-1">
-            {profile?.role === 'owner' && <NavLink to="/" end className={linkClass}>Dashboard</NavLink>}
-            {profile?.role !== 'marketing' && (
-              <>
-                <NavLink to="/recipes" className={linkClass}>Rețete</NavLink>
-                <NavLink to="/production" className={linkClass}>Producție</NavLink>
-                <NavLink to="/stock" className={linkClass}>Stoc</NavLink>
-              </>
-            )}
-            {(profile?.role === 'owner' || profile?.role === 'marketing') && <NavLink to="/marketing" className={linkClass}>Marketing</NavLink>}
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <nav className="-mx-1 flex gap-1 overflow-x-auto px-1">
+            {owner && <NavLink to="/" end className={linkClass}>Acasă</NavLink>}
+            {owner && <NavLink to="/banca" className={linkClass}>Bănci</NavLink>}
+            <NavLink to="/marketing" className={linkClass}>Marketing</NavLink>
+            {owner && <NavLink to="/concurenta" className={linkClass}>Concurență</NavLink>}
           </nav>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-500">{profile?.name}</span>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden text-sm text-gray-500 sm:inline">{profile?.name}</span>
             <button
               type="button"
               onClick={() => void signOut()}
