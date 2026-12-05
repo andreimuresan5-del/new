@@ -1,0 +1,306 @@
+// Supabase Edge Function: conturile bancare ale firmei, prin Enable Banking (AIS).
+//
+// Adaptată din `supabase/functions/enablebanking/index.ts` al aplicației personale
+// `net worth`. Diferențele față de original sunt marcate cu „FIRMĂ:" și vin din
+// `INSTRUCTIUNI-BANCI-FIRMA.md`. Comentariile cu date de incident sunt lecții
+// plătite acolo — nu le scoate.
+//
+// Acțiuni (POST, cu JWT-ul utilizatorului în Authorization):
+//   { action: "aspsps", country: "RO" }
+//        → lista băncilor, cu tipurile de client pe care le acceptă fiecare
+//   { action: "auth", aspsp: {name, country}, psu_type?, max_validity?, redirect_url }
+//        → URL-ul de autorizare la bancă
+//   { action: "callback", code, state }
+//        → creează sesiunea, salvează conturile și soldurile
+//
+// Deploy: supabase functions deploy banca
+// Secrets: EB_APP_ID, EB_PRIVATE_KEY_B64
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { ebFetch, pickBalance } from "../_shared/enablebanking.ts";
+
+const admin = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+);
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+const NINETY_DAYS = 90 * 24 * 3600;
+
+// FIRMĂ: originalul nu verifica în cod cine îl apelează — se bazau pe verificarea
+// JWT făcută de platformă, și aplicația avea un singur om. Aici sunt mai multe
+// roluri, iar legarea unui cont bancar e treaba administratorilor.
+async function requireOwner(req: Request): Promise<string> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.replace(/^Bearer\s+/i, "");
+  if (!token) throw new Error("Neautentificat");
+
+  const { data: userData, error } = await admin.auth.getUser(token);
+  if (error || !userData.user) throw new Error("Neautentificat");
+
+  const { data: profile } = await admin
+    .from("staff_profiles")
+    .select("id, role")
+    .eq("id", userData.user.id)
+    .maybeSingle();
+
+  if (!profile || profile.role !== "owner") {
+    throw new Error("Doar administratorii pot lega conturi bancare");
+  }
+  return profile.id as string;
+}
+
+// FIRMĂ: întoarcem și `psu_types`, ca să se vadă care bănci acceptă conturi de
+// firmă. Fără asta nu se poate ști dinainte dacă `psu_type: "business"` merge.
+async function listAspsps(country: string) {
+  const res = await ebFetch(`/aspsps?country=${encodeURIComponent(country)}`);
+  const body = await res.json();
+  if (!res.ok) throw new Error(`EB aspsps failed: ${JSON.stringify(body)}`);
+  return (body.aspsps ?? []).map((a: Record<string, unknown>) => ({
+    name: a.name,
+    country: a.country,
+    logo: a.logo,
+    beta: a.beta ?? false,
+    psu_types: a.psu_types ?? null,
+    maximum_consent_validity: a.maximum_consent_validity,
+  }));
+}
+
+async function startAuth(
+  startedBy: string,
+  aspsp: { name: string; country: string },
+  psuType: string,
+  maxValidity: number,
+  redirectUrl: string,
+) {
+  // Consimțământul e plafonat la 90 de zile în cod, dar unele bănci dau mai puțin:
+  // data reală vine înapoi din sesiune, în access.valid_until.
+  const validSeconds = Math.min(Number(maxValidity) || NINETY_DAYS, NINETY_DAYS);
+  const state = crypto.randomUUID();
+
+  const res = await ebFetch("/auth", {
+    method: "POST",
+    body: JSON.stringify({
+      access: { valid_until: new Date(Date.now() + validSeconds * 1000).toISOString() },
+      aspsp,
+      state,
+      redirect_url: redirectUrl,
+      // FIRMĂ: originalul avea "personal" fix în cod. Conturile firmei cer "business".
+      psu_type: psuType,
+    }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(`EB auth failed: ${JSON.stringify(body)}`);
+
+  // FIRMĂ: originalul ținea state-ul într-o singură cheie globală
+  // (app_settings.eb_auth_state), deci două conectări pornite în paralel se
+  // călcau. Aici fiecare pornire are rândul ei, cu cine a pornit-o și cu termen.
+  const { error } = await admin.from("bank_auth_states").insert({
+    state,
+    started_by: startedBy,
+    aspsp_name: aspsp.name,
+    redirect_url: redirectUrl,
+  });
+  if (error) throw error;
+
+  return { url: body.url };
+}
+
+async function handleCallback(code: string, state: string | null) {
+  if (!state) throw new Error("Lipsește state — reia conectarea din aplicație");
+
+  const { data: pending } = await admin
+    .from("bank_auth_states")
+    .select("state, started_by, aspsp_name, expires_at")
+    .eq("state", state)
+    .maybeSingle();
+
+  if (!pending) throw new Error("State invalid — reia conectarea din aplicație");
+  if (new Date(pending.expires_at).getTime() < Date.now()) {
+    await admin.from("bank_auth_states").delete().eq("state", state);
+    throw new Error("Autorizarea a expirat — reia conectarea din aplicație");
+  }
+  await admin.from("bank_auth_states").delete().eq("state", state);
+
+  const res = await ebFetch("/sessions", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  const session = await res.json();
+  if (!res.ok) throw new Error(`EB session failed: ${JSON.stringify(session)}`);
+
+  const bankName: string = session.aspsp?.name ?? pending.aspsp_name ?? "Bancă";
+  const consentExpiresAt: string | null = session.access?.valid_until ?? null;
+
+  // Instituția: refolosește rândul existent la reconectare (după expirarea
+  // consimțământului), ca să nu se piardă istoricul legat de el.
+  const { data: existing } = await admin
+    .from("bank_institutions")
+    .select("id")
+    .eq("name", bankName)
+    .not("eb_session_id", "is", null)
+    .maybeSingle();
+
+  let institutionId: string;
+  if (existing) {
+    institutionId = existing.id;
+    await admin
+      .from("bank_institutions")
+      .update({
+        eb_session_id: session.session_id,
+        status: "active",
+        consent_expires_at: consentExpiresAt,
+      })
+      .eq("id", institutionId);
+  } else {
+    const { data: created, error } = await admin
+      .from("bank_institutions")
+      .insert({
+        name: bankName,
+        eb_session_id: session.session_id,
+        status: "active",
+        consent_expires_at: consentExpiresAt,
+        connected_by: pending.started_by,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    institutionId = created.id;
+  }
+
+  // Conturi + solduri.
+  // Un rând al nostru poate fi revendicat o SINGURĂ dată pe rulare: la reconectarea
+  // Revolut din 22 oct 2026, mai multe buzunare au dat același nume derivat și s-au
+  // suprapus pe rândul contului RON, scriindu-și soldurile unul peste altul, în timp
+  // ce rândurile EUR/USD au rămas nelegate. Dacă potrivirea e deja luată, inserăm
+  // rând nou.
+  const claimed = new Set<string>();
+  for (const acc of session.accounts ?? []) {
+    const balRes = await ebFetch(`/accounts/${acc.uid}/balances`);
+    const balBody = await balRes.json();
+    const balance = balRes.ok ? pickBalance(balBody.balances ?? []) : null;
+
+    // Nume descriptiv: produsul + finalul IBAN-ului („name" e numele titularului)
+    const iban: string | null = acc.account_id?.iban ?? null;
+    const suffix = iban ? ` ···${iban.slice(-4)}` : "";
+    const product = (acc.details ?? acc.product ?? "").trim();
+    const displayName = product
+      ? `${product}${suffix}`
+      : `Cont ${acc.currency ?? ""}${suffix}`.trim();
+
+    // Contul se caută după identitatea STABILĂ, nu după uid: Enable Banking dă un uid
+    // nou la fiecare autorizare, iar un upsert pe uid inserează un cont nou la fiecare
+    // reînnoire de consimțământ (s-a întâmplat pe 7 oct 2026 — 5 duplicate, solduri
+    // dublate). Ordinea: uid (aceeași sesiune) → IBAN → nume+valută în aceeași bancă.
+    const findExisting = async () => {
+      const byUid = await admin.from("bank_accounts").select("id")
+        .eq("eb_account_uid", acc.uid).maybeSingle();
+      if (byUid.data && !claimed.has(byUid.data.id)) return byUid.data.id;
+      if (iban) {
+        const byIban = await admin.from("bank_accounts").select("id")
+          .eq("institution_id", institutionId).eq("iban", iban)
+          .eq("currency", acc.currency ?? "RON").maybeSingle();
+        if (byIban.data && !claimed.has(byIban.data.id)) return byIban.data.id;
+      }
+      const byName = await admin.from("bank_accounts").select("id")
+        .eq("institution_id", institutionId)
+        .eq("name", displayName)
+        .eq("currency", acc.currency ?? "RON")
+        .limit(5);
+      for (const row of byName.data ?? []) if (!claimed.has(row.id)) return row.id;
+      return null;
+    };
+
+    const existingId = await findExisting();
+    if (existingId) claimed.add(existingId);
+
+    let accountId: string;
+    if (existingId) {
+      // Doar ce vine de la bancă: numele și tipul rămân cum le-a lăsat omul
+      const { error } = await admin.from("bank_accounts").update({
+        institution_id: institutionId,
+        eb_account_uid: acc.uid,
+        iban,
+        current_balance: balance,
+        updated_at: new Date().toISOString(),
+      }).eq("id", existingId);
+      if (error) throw error;
+      accountId = existingId;
+    } else {
+      const { data: created, error } = await admin.from("bank_accounts").insert({
+        institution_id: institutionId,
+        eb_account_uid: acc.uid,
+        iban,
+        name: displayName,
+        currency: acc.currency ?? "RON",
+        account_type: "checking",
+        current_balance: balance,
+        updated_at: new Date().toISOString(),
+      }).select("id").single();
+      if (error) throw error;
+      accountId = created.id;
+      claimed.add(accountId);
+    }
+
+    if (balance !== null) {
+      await admin.from("bank_balances_history").insert({
+        account_id: accountId,
+        balance,
+      });
+    }
+  }
+
+  await admin
+    .from("bank_institutions")
+    .update({ last_synced_at: new Date().toISOString() })
+    .eq("id", institutionId);
+
+  return { ok: true, bank: bankName, accounts: (session.accounts ?? []).length };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const body = await req.json();
+
+    // FIRMĂ: toate acțiunile cer administrator. Întoarcerea de la bancă vine tot
+    // din aplicație, cu omul logat, deci și ea poate fi verificată.
+    const ownerId = await requireOwner(req);
+
+    switch (body.action) {
+      case "aspsps":
+        return json({ aspsps: await listAspsps(body.country ?? "RO") });
+      case "auth":
+        return json(await startAuth(
+          ownerId,
+          body.aspsp,
+          body.psu_type ?? "business",
+          body.max_validity,
+          body.redirect_url,
+        ));
+      case "callback":
+        return json(await handleCallback(body.code, body.state ?? null));
+      default:
+        return json({ error: "Acțiune necunoscută" }, 400);
+    }
+  } catch (err) {
+    console.error("banca error:", err);
+    const msg = String(err);
+    const status = /Neautentificat|Doar administratorii/.test(msg) ? 403 : 500;
+    return json({ error: msg }, status);
+  }
+});
