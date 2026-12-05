@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useReports, type Report } from './api'
+import { KpiLista } from './Kpi'
 import { Markdown } from './Markdown'
 import { Bec, Gol, perioada } from './ui'
 
@@ -60,16 +61,9 @@ export function RapoartePage() {
 
               {esteDeschis && (
                 <div className="border-t border-gray-100 px-4 pb-4">
-                  {Object.keys(r.kpis ?? {}).length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-                      {Object.entries(r.kpis).map(([k, v]) => (
-                        <span key={k}>
-                          <span className="block text-xs text-gray-400">{k}</span>
-                          <span className="block text-sm font-medium text-gray-900">{String(v)}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <div className="mt-4">
+                    <KpiLista kpis={r.kpis ?? {}} />
+                  </div>
                   <Markdown text={r.body_md} />
                 </div>
               )}

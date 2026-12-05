@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DATORII, useAccounts, useInstitutions, zileRamase } from '../banca/api'
 import { useAlerts, useLatestDaily, useRecommendations } from '../cfo/api'
+import { KpiLista } from '../cfo/Kpi'
 import { Bec, bani, perioada } from '../cfo/ui'
 
 const nf = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
@@ -124,13 +125,8 @@ export function OwnerDashboardPage() {
           </div>
 
           {Object.keys(raport.data.kpis ?? {}).length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3 border-t border-gray-100 pt-4">
-              {Object.entries(raport.data.kpis).map(([k, v]) => (
-                <span key={k}>
-                  <span className="block text-xs text-gray-400">{k}</span>
-                  <span className="block text-sm font-medium text-gray-900">{String(v)}</span>
-                </span>
-              ))}
+            <div className="mt-4 border-t border-gray-100 pt-4">
+              <KpiLista kpis={raport.data.kpis} />
             </div>
           )}
 
