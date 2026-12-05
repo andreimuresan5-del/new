@@ -5,6 +5,10 @@ import { PinLoginPage } from './features/auth/PinLoginPage'
 import { SetPasswordPage } from './features/auth/SetPasswordPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import { BancaPage } from './features/banca/BancaPage'
+import { AlertePage } from './features/cfo/AlertePage'
+import { RapoartePage } from './features/cfo/RapoartePage'
+import { RecomandariPage } from './features/cfo/RecomandariPage'
+import { ReguliPage } from './features/cfo/ReguliPage'
 import { CompetitorFeedPage } from './features/competitors/CompetitorFeedPage'
 import { CompetitorSettingsPage } from './features/competitors/CompetitorSettingsPage'
 import { MarketingPage } from './features/marketing/MarketingPage'
@@ -46,6 +50,10 @@ function App() {
           {/* Banii și concurența: numai administratorii. */}
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
             <Route path="/banca" element={<BancaPage />} />
+            <Route path="/alerte" element={<AlertePage />} />
+            <Route path="/recomandari" element={<RecomandariPage />} />
+            <Route path="/rapoarte" element={<RapoartePage />} />
+            <Route path="/reguli" element={<ReguliPage />} />
             <Route path="/concurenta" element={<CompetitorFeedPage />} />
             <Route path="/concurenta/setari" element={<CompetitorSettingsPage />} />
           </Route>
