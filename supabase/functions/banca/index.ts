@@ -36,7 +36,13 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-const NINETY_DAYS = 90 * 24 * 3600;
+// FIRMĂ: originalul plafona consimțământul la 90 de zile, în cod. Lista reală a
+// băncilor din România (citită pe 5 dec 2026) arată că cele mai multe dau 180 de
+// zile — BT și ING printre ele — iar BRD 89. Fiecare bancă își spune maximul în
+// `maximum_consent_validity`; îl folosim pe al ei, nu o limită inventată de noi.
+// Jumătate din reconectări înseamnă jumătate din momentele în care tabloul orbește
+// pentru că n-a apăsat nimeni pe un buton.
+const MAX_CONSENT_DAYS = 180 * 24 * 3600;
 
 // FIRMĂ: originalul nu verifica în cod cine îl apelează — se bazau pe verificarea
 // JWT făcută de platformă, și aplicația avea un singur om. Aici sunt mai multe
@@ -84,9 +90,9 @@ async function startAuth(
   maxValidity: number,
   redirectUrl: string,
 ) {
-  // Consimțământul e plafonat la 90 de zile în cod, dar unele bănci dau mai puțin:
-  // data reală vine înapoi din sesiune, în access.valid_until.
-  const validSeconds = Math.min(Number(maxValidity) || NINETY_DAYS, NINETY_DAYS);
+  // Cerem cât dă banca, nu mai mult. Data reală a expirării vine oricum înapoi
+  // din sesiune, în access.valid_until, și pe aia o ținem.
+  const validSeconds = Math.min(Number(maxValidity) || MAX_CONSENT_DAYS, MAX_CONSENT_DAYS);
   const state = crypto.randomUUID();
 
   const res = await ebFetch("/auth", {
