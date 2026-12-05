@@ -105,6 +105,7 @@ săptămâna următoare, apoi face planul), `marketing-monthly` pe 1 ale lunii.
 
 Analiza din 24.10 (în `CLAUDE.md` pe `claude/roluri-locatii`) spune că la Astur meniul zilei
 face ~20% din vânzările de luni–vineri, prânzul ~60%, după ora 20 sub 7%, evenimentele și
-platourile ~9%, iar **pizza doar ~3,4%**. Profilul de marketing nu are încă aceste cifre, iar
-regulile actuale pun pizza produs-erou în noiembrie. Dacă Andrei confirmă, cifrele intră în
-profilul brandului (`marketing_brands.extra_notes`), ca agentul să aleagă produsele după ele.
+platourile ~9%, livrările ~11%, bonul mediu ~125 lei, iar **pizza doar ~3,4%**. Cu acordul lui
+Andrei (05.12.2026), cifrele sunt în profilul de marketing (`marketing_brands.extra_notes`,
+„CUM VINDE ASTUR”), iar agentul alege produsele promovate după ele. Când analiza se
+actualizează, actualizează și paragraful acela.
