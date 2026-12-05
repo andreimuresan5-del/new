@@ -69,22 +69,36 @@ function ultimele4(iban: string | null): string | null {
   return curat.length >= 4 ? curat.slice(-4) : null
 }
 
-// Felul plății. E o deducție din codul băncii și din text, nu un câmp primit de
-// la ea — de-aceea se face la citire, pe datele brute păstrate, și se poate
-// corecta fără să re-importăm nimic.
+// Felul plății, dedus din eticheta proprie a băncii. Regulile de mai jos sunt
+// scrise pe etichetele reale pe care le trimite ING, numărate pe 393 de
+// tranzacții din 5 dec 2026:
+//   POS purchase 207 · Amount debited from credit line 89 · Transfer ING
+//   Business 33 · Service Fee 19 · Incoming funds 16 · Extra'ROL repayment 9 ·
+//   Unauthorised negative balance set-off 8 · Cash Deposit 5 · Interest
+//   adjustment 3 · Card Transaction Hold 1 · Credit Repayment 1
+//
+// E o deducție, nu un câmp primit gata făcut — de-aceea se face la citire, pe
+// datele brute păstrate, și se poate corecta fără să re-importăm istoricul.
+// Eticheta originală pleacă și ea spre agent, în `bank_label`.
 function felul(t: Rand, numeCont: string): string {
-  const text = `${t.description ?? ''} ${t.bank_code ?? ''}`.toLowerCase()
+  const cod = String(t.bank_code ?? '').toLowerCase()
+  const text = `${t.description ?? ''}`.toLowerCase()
 
-  // Linia de credit ING Extra'ROL: trageri și rambursări zilnice. Agentul le
-  // exclude, altfel rambursările arată ca niște cheltuieli uriașe.
-  if (/extra.?rol|linie de credit|credit line|overdraft/.test(text)) return 'credit_line'
+  // Linia de credit Extra'ROL: trageri și rambursări zilnice. Agentul trebuie să
+  // le poată scoate, altfel rambursările arată ca niște cheltuieli uriașe.
+  if (/extra.?rol|credit line|credit repayment|negative balance set-off|interest adjustment/.test(cod)) {
+    return 'credit_line'
+  }
 
-  // Decontările zilnice de card intră pe contul de POS.
-  if (/\bpos\b|settlement|decontare/.test(`${numeCont} ${text}`.toLowerCase())) return 'pos_settlement'
+  // Mișcările contului de POS sunt decontări, nu plăți către cineva.
+  if (/\bpos\b/.test(numeCont.toLowerCase()) && !/purchase/.test(cod)) return 'pos_settlement'
 
-  if (/comision|taxa|fee|charge|spez/.test(text)) return 'fee'
-  if (/retragere|depunere|atm|cash|numerar/.test(text)) return 'cash'
-  if (/card|visa|mastercard|maestro/.test(text)) return 'card'
+  if (/fee|comision|charge/.test(cod)) return 'fee'
+  if (/pos purchase|card/.test(cod)) return 'card'
+  if (/cash|atm|deposit|numerar/.test(cod)) return 'cash'
+  if (/transfer|incoming funds|outgoing/.test(cod)) return 'transfer'
+
+  if (/extra.?rol|linie de credit/.test(text)) return 'credit_line'
   if (t.counterparty_iban) return 'transfer'
   return 'other'
 }
@@ -172,7 +186,7 @@ export default async function handler(req: Req, res: Res) {
 
   // ---------- tranzacțiile ----------
   let query = db.from('bank_transactions')
-    .select('external_id, account_id, amount, currency, direction, description, counterparty, counterparty_iban, reference, bank_code, status, booking_date, value_date, booked_at')
+    .select('external_id, account_id, amount, currency, direction, description, counterparty, counterparty_iban, counterparty_source, reference, bank_code, status, booking_date, value_date, booked_at, raw')
     .in('account_id', incluse.map((c: Rand) => c.id))
     .gte('booking_date', from as string)
     .lte('booking_date', to as string)
@@ -222,12 +236,22 @@ export default async function handler(req: Req, res: Res) {
       direction: iesire ? 'debit' : 'credit',
       counterparty_name: t.counterparty,
       counterparty_iban: mascheaza(t.counterparty_iban),
+      // ING nu trimite contrapartea în câmpuri: numele și IBAN-ul sunt scoase
+      // din textul plății. `counterparty_source` spune de unde vine fiecare, ca
+      // să nu fie tratată o extragere ca pe un fapt garantat de bancă.
+      counterparty_source: t.counterparty_source,
       // PSD2 nu transmite CUI-ul. Rămâne gol; a-l ghici din textul plății ar
       // însemna o presupunere într-un câmp citit ca fapt.
       counterparty_cui: null,
       description: t.description,
       reference: t.reference,
       type: felul(t, cont?.name ?? ''),
+      // Eticheta proprie a băncii, din care iese `type`. Dacă încadrarea noastră
+      // greșește, agentul are cu ce să o verifice.
+      bank_label: t.bank_code,
+      // Data la care s-a întâmplat plata, când diferă de cea a înregistrării.
+      // ING o trimite ca dată, nu ca moment — de-aceea `booked_at` rămâne gol.
+      transaction_date: t.raw?.transaction_date ?? null,
       status: t.status,
     }
   })

@@ -147,6 +147,36 @@ async function syncSolduri(): Promise<{ detached: string[]; emptied: string[] }>
 
 // ---------------------------------------------------------------- tranzacții
 
+// ING nu trimite cealaltă parte în câmpuri. Verificat pe 393 de tranzacții din
+// 5 dec 2026: `creditor`/`debtor` sunt goale la toate, iar `creditor_account` și
+// `debtor_account` conțin IBAN-ul NOSTRU, nu al celuilalt. Tot ce se știe despre
+// cine a primit sau a trimis banii e în textul plății:
+//
+//   ieșire:  "Beneficiary, Curelet G Cristi Ex Rest Lemn, To account, RO43UGBI…"
+//   intrare: "Ordering party, WOLT LICENSE SERVICES OY, From account, RO14CITI…"
+//   card:    "Card number, **** 8786, Transaction at, UBER *TRIP NL, Authorization…"
+//   intern:  "To account, 999919527325"  (linia de credit, fără IBAN)
+//
+// Deci se citește din text. E o extragere, nu un câmp primit — de-aceea
+// răspunsul brut rămâne salvat, iar `counterparty_source` spune de unde vine.
+const IBAN = /\b[A-Z]{2}\d{2}[A-Z0-9]{10,28}\b/;
+
+function dinText(text: string | null): { nume: string | null; iban: string | null } {
+  if (!text) return { nume: null, iban: null };
+
+  const beneficiar = /(?:Beneficiary|Ordering party)\s*,\s*([^,]+?)\s*,\s*(?:To|From) account/i.exec(text);
+  if (beneficiar) {
+    return { nume: beneficiar[1].trim(), iban: IBAN.exec(text)?.[0] ?? null };
+  }
+
+  const comerciant = /Transaction at\s*,\s*(.+?)\s*,\s*Authorization/i.exec(text);
+  if (comerciant) {
+    return { nume: comerciant[1].replace(/\s{2,}/g, " ").trim(), iban: null };
+  }
+
+  return { nume: null, iban: IBAN.exec(text)?.[0] ?? null };
+}
+
 // Hash scurt determinist pentru dedup când banca nu dă entry_reference/transaction_id
 function txHash(input: string): string {
   let h = 5381;
@@ -157,8 +187,14 @@ function txHash(input: string): string {
 async function importaTranzactii(): Promise<number> {
   const { data: accounts } = await admin
     .from("bank_accounts")
-    .select("id, eb_account_uid")
+    .select("id, eb_account_uid, iban")
     .not("eb_account_uid", "is", null);
+
+  // Toate IBAN-urile firmei. ING pune contul propriu în câmpurile de creditor și
+  // debitor; fără lista asta, fiecare plată ar arăta ca un transfer către noi înșine.
+  const ibanurileNoastre = new Set(
+    (accounts ?? []).map((a) => (a.iban ?? "").replace(/\s/g, "")).filter(Boolean),
+  );
 
   let imported = 0;
 
@@ -194,13 +230,33 @@ async function importaTranzactii(): Promise<number> {
         const direction = t.credit_debit_indicator === "CRDT" ? "in" : "out";
         const description = (t.remittance_information ?? []).join(" ").trim()
           || t.bank_transaction_code?.description || null;
-        const counterparty = direction === "out"
+        // Întâi câmpurile structurate, dacă banca le trimite (ING nu le trimite).
+        const numeDinCamp = direction === "out"
           ? (t.creditor?.name ?? null)
           : (t.debtor?.name ?? null);
-        // IBAN-ul celeilalte părți: al creditorului la ieșiri, al debitorului la intrări.
-        const counterpartyIban = direction === "out"
+        const ibanDinCamp = direction === "out"
           ? (t.creditor_account?.iban ?? null)
           : (t.debtor_account?.iban ?? null);
+        // IBAN-ul nostru nu e contraparte. ING pune contul propriu în amândouă
+        // câmpurile, iar fără verificarea asta fiecare plată ar arăta ca și cum
+        // firma și-ar fi trimis bani singură.
+        const ibanCurat = ibanDinCamp ? String(ibanDinCamp).replace(/\s/g, "") : null;
+        const ibanValid = ibanCurat && !ibanurileNoastre.has(ibanCurat) ? ibanCurat : null;
+
+        const extras = dinText(description);
+        // Și IBAN-ul scos din text trebuie trecut prin aceeași verificare: textul
+        // unei mișcări între conturile firmei conține tot IBAN-ul nostru
+        // ("From account, RO68INGB…"), iar fără filtru am scrie că firma și-a
+        // trimis bani singură — exact genul de rând pe care agentul l-ar ridica
+        // drept transfer neobișnuit.
+        const ibanDinText = extras.iban && !ibanurileNoastre.has(extras.iban.replace(/\s/g, ""))
+          ? extras.iban
+          : null;
+        const counterparty = numeDinCamp ?? extras.nume;
+        const counterpartyIban = ibanValid ?? ibanDinText;
+        const sursaContraparte = numeDinCamp || ibanValid
+          ? "bank"
+          : (extras.nume || ibanDinText ? "parsed" : null);
         const ref = t.transaction_id ?? t.entry_reference
           ?? txHash(`${t.booking_date}|${t.transaction_amount?.amount}|${direction}|${description ?? ""}`);
         // PDNG = încă neînregistrată. O păstrăm, marcată ca atare: dacă n-ar fi
@@ -223,23 +279,34 @@ async function importaTranzactii(): Promise<number> {
           description,
           counterparty,
           counterparty_iban: counterpartyIban,
+          counterparty_source: sursaContraparte,
           reference: t.entry_reference ?? t.transaction_id ?? null,
           bank_code: bankCode,
           status,
           booking_date: t.booking_date ?? t.value_date ?? new Date().toISOString().slice(0, 10),
           value_date: t.value_date ?? null,
-          booked_at: t.transaction_date ?? null,
+          // Numai dacă banca dă un MOMENT. ING trimite o dată ("2026-12-03"), iar
+          // scrisă într-un câmp de timp ar deveni "2026-12-03 00:00:00" — o oră
+          // pe care n-a spus-o nimeni. Data ei se păstrează în `raw` și pleacă
+          // spre agent ca `transaction_date`.
+          booked_at: typeof t.transaction_date === "string" && t.transaction_date.includes("T")
+            ? t.transaction_date
+            : null,
           // Răspunsul băncii, ca atare: reclasificarea se face la citire, fără re-import.
           raw: t,
         };
       }).filter((r: { amount: number }) => r.amount > 0);
 
       if (rows.length > 0) {
-        const { error } = await admin
+        // `.select()` după upsert întoarce DOAR rândurile chiar inserate. Fără el
+        // am număra tot ce am trimis, inclusiv ce exista deja, și aplicația ar
+        // raporta „120 mișcări citite" la o rulare în care n-a intrat nimic nou.
+        const { data: inserate, error } = await admin
           .from("bank_transactions")
-          .upsert(rows, { onConflict: "external_id", ignoreDuplicates: true });
+          .upsert(rows, { onConflict: "external_id", ignoreDuplicates: true })
+          .select("external_id");
         if (error) console.error(`Upsert tranzacții eșuat: ${error.message}`);
-        else imported += rows.length;
+        else imported += (inserate ?? []).length;
       }
 
       continuationKey = body.continuation_key ?? null;
