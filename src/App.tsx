@@ -9,8 +9,6 @@ import { AlertePage } from './features/cfo/AlertePage'
 import { RapoartePage } from './features/cfo/RapoartePage'
 import { RecomandariPage } from './features/cfo/RecomandariPage'
 import { ReguliPage } from './features/cfo/ReguliPage'
-import { CompetitorFeedPage } from './features/competitors/CompetitorFeedPage'
-import { CompetitorSettingsPage } from './features/competitors/CompetitorSettingsPage'
 import { MarketingPage } from './features/marketing/MarketingPage'
 import { OwnerDashboardPage } from './features/dashboard/OwnerDashboardPage'
 
@@ -42,20 +40,19 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
 
-          {/* Rolul `marketing` vede DOAR pagina Marketing. */}
-          <Route element={<ProtectedRoute allowedRoles={['owner', 'marketing']} />}>
+          {/* Marketingul e al Biancăi. Administratorii nu-l mai au în tablou:
+              tabloul lor e pentru decizii, nu pentru lucrul altcuiva. */}
+          <Route element={<ProtectedRoute allowedRoles={['marketing']} />}>
             <Route path="/marketing" element={<MarketingPage />} />
           </Route>
 
-          {/* Banii și concurența: numai administratorii. */}
+          {/* Banii: numai administratorii. */}
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
             <Route path="/banca" element={<BancaPage />} />
             <Route path="/alerte" element={<AlertePage />} />
             <Route path="/recomandari" element={<RecomandariPage />} />
             <Route path="/rapoarte" element={<RapoartePage />} />
             <Route path="/reguli" element={<ReguliPage />} />
-            <Route path="/concurenta" element={<CompetitorFeedPage />} />
-            <Route path="/concurenta/setari" element={<CompetitorSettingsPage />} />
           </Route>
         </Route>
       </Route>

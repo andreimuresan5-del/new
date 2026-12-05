@@ -20,9 +20,8 @@ export function Layout() {
             {owner && <NavLink to="/alerte" className={linkClass}>Alerte</NavLink>}
             {owner && <NavLink to="/recomandari" className={linkClass}>Recomandări</NavLink>}
             {owner && <NavLink to="/rapoarte" className={linkClass}>Rapoarte</NavLink>}
-            <NavLink to="/marketing" className={linkClass}>Marketing</NavLink>
-            {owner && <NavLink to="/concurenta" className={linkClass}>Concurență</NavLink>}
             {owner && <NavLink to="/reguli" className={linkClass}>Reguli</NavLink>}
+            {!owner && <NavLink to="/marketing" className={linkClass}>Marketing</NavLink>}
           </nav>
           <div className="flex shrink-0 items-center gap-3">
             <span className="hidden text-sm text-gray-500 sm:inline">{profile?.name}</span>
