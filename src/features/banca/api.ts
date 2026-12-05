@@ -42,6 +42,16 @@ export interface Transaction {
   category_id: string | null
 }
 
+// Adresa la care banca ne trimite înapoi. NU se deduce din fereastra curentă:
+// trebuie să fie identică cu cea înregistrată în panoul Enable Banking, altfel
+// autorizarea e refuzată din start cu REDIRECT_URI_NOT_ALLOWED. Aplicația se
+// deschide și de pe adrese de previzualizare, unde `window.location.origin` e
+// altul — s-a întâmplat la prima încercare, pe 5 dec 2026.
+// Pentru lucru local, se pune VITE_EB_REDIRECT_URL în `.env.local`, cu aceeași
+// adresă înregistrată și acolo.
+const EB_REDIRECT_URL =
+  (import.meta.env.VITE_EB_REDIRECT_URL as string | undefined) ?? 'https://astur-cp.vercel.app'
+
 async function callBanca<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('banca', { body })
   if (error) {
@@ -118,10 +128,9 @@ export function useStartAuth() {
         // Conturile firmei, nu ale unei persoane fizice.
         psu_type: 'business',
         max_validity: input.aspsp.maximum_consent_validity,
-        // Rădăcina aplicației, nu /banca: adresa trebuie să fie IDENTICĂ cu cea
-        // înregistrată în panoul Enable Banking, iar acolo e trecută rădăcina.
+        // Rădăcina aplicației, nu /banca: acolo e trecută adresa în panoul lor.
         // Întoarcerea e prinsă în App.tsx și dusă mai departe la /banca.
-        redirect_url: window.location.origin,
+        redirect_url: EB_REDIRECT_URL,
       })
       return res.url
     },
