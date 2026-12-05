@@ -11,13 +11,34 @@
 
 import { db, guard, type Req, type Res } from '../_lib/agent'
 
+const TIMEZONE = 'Europe/Bucharest'
+
+function ziLocala(d: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d)
+}
+
+function ziuaDinainte(zi: string): string {
+  const d = new Date(`${zi}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
+}
+
+function mascheaza(iban: string | null): string | null {
+  if (!iban) return null
+  const curat = iban.replace(/\s/g, '')
+  if (curat.length < 6) return '···'
+  return `${curat.slice(0, 2)}···${curat.slice(-4)}`
+}
+
 export default async function handler(req: Req, res: Res) {
   if (!guard(req, res, 'GET')) return
 
   const today = new Date().toISOString().slice(0, 10)
   const since = new Date(Date.now() - 45 * 86_400_000).toISOString()
 
-  const [rules, openAlerts, recs, toReview, decisions, targets, banci] = await Promise.all([
+  const [rules, openAlerts, recs, toReview, decisions, targets, conturi] = await Promise.all([
     db.from('cfo_context')
       .select('key, value, added_by, created_at').eq('active', true),
     db.from('cfo_alerts')
@@ -34,8 +55,52 @@ export default async function handler(req: Req, res: Res) {
       .gte('created_at', since).order('created_at', { ascending: false }),
     db.from('cfo_targets').select('*').lte('period_start', today).gte('period_end', today),
     db.from('bank_accounts')
-      .select('name, currency, account_type, current_balance, include_in_total, is_manual, updated_at'),
+      .select('id, institution_id, name, iban, currency, account_type, current_balance, include_in_total, is_manual, updated_at'),
   ])
+
+  // Până când sunt sigur complete tranzacțiile fiecărui cont. Agentul are nevoie
+  // de asta ca să știe dacă o zi liniștită a fost chiar liniștită.
+  const { data: institutii } = await db
+    .from('bank_institutions').select('id, name, status, last_synced_at')
+  const bancaDupaId = new Map((institutii ?? []).map((b) => [b.id, b]))
+
+  const bank_accounts = (conturi.data ?? []).map((c) => {
+    const b = bancaDupaId.get(c.institution_id)
+    return {
+      bank: b?.name ?? null,
+      name: c.name,
+      account: mascheaza(c.iban),
+      currency: c.currency,
+      account_type: c.account_type,
+      current_balance: c.current_balance,
+      include_in_total: c.include_in_total,
+      is_manual: c.is_manual,
+      updated_at: c.updated_at,
+      // Ziua în care a rulat sincronizarea nu e completă: pot veni tranzacții
+      // până la miezul nopții.
+      complete_through: c.is_manual
+        ? null
+        : b?.last_synced_at
+          ? ziuaDinainte(ziLocala(new Date(b.last_synced_at)))
+          : null,
+    }
+  })
+
+  // Beneficiari cunoscuți: cei cu care firma a avut tranzacții mai vechi de 60
+  // de zile. Agentul îi folosește ca să vadă ce e într-adevăr nou.
+  const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10)
+  const { data: vechi } = await db
+    .from('bank_transactions')
+    .select('counterparty, counterparty_iban')
+    .lt('booking_date', cutoff)
+    .not('counterparty', 'is', null)
+    .limit(5000)
+  const known_payees = [...new Map(
+    (vechi ?? []).map((t) => [
+      `${t.counterparty}|${t.counterparty_iban ?? ''}`,
+      { name: t.counterparty, iban: mascheaza(t.counterparty_iban) },
+    ]),
+  ).values()]
 
   res.status(200).json({
     today,
@@ -45,6 +110,7 @@ export default async function handler(req: Req, res: Res) {
     due_for_review: toReview.data ?? [],      // completează outcomes[] pentru acestea
     recent_decisions: decisions.data ?? [],
     current_targets: targets.data ?? [],
-    bank_accounts: banci.data ?? [],
+    bank_accounts,
+    known_payees,
   })
 }

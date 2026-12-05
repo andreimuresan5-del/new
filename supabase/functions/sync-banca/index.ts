@@ -197,8 +197,20 @@ async function importaTranzactii(): Promise<number> {
         const counterparty = direction === "out"
           ? (t.creditor?.name ?? null)
           : (t.debtor?.name ?? null);
+        // IBAN-ul celeilalte părți: al creditorului la ieșiri, al debitorului la intrări.
+        const counterpartyIban = direction === "out"
+          ? (t.creditor_account?.iban ?? null)
+          : (t.debtor_account?.iban ?? null);
         const ref = t.transaction_id ?? t.entry_reference
           ?? txHash(`${t.booking_date}|${t.transaction_amount?.amount}|${direction}|${description ?? ""}`);
+        // PDNG = încă neînregistrată. O păstrăm, marcată ca atare: dacă n-ar fi
+        // importată, agentul n-ar avea de unde să o ceară când are nevoie de ea.
+        const status = String(t.status ?? "BOOK").toUpperCase().startsWith("PDNG")
+          ? "pending" : "booked";
+        const bankCode = t.bank_transaction_code?.code
+          ?? t.bank_transaction_code?.sub_family_code
+          ?? t.bank_transaction_code?.description
+          ?? null;
         return {
           account_id: acc.id,
           // Cheia de deduplicare folosește id-ul NOSTRU de cont, nu eb_account_uid:
@@ -210,7 +222,15 @@ async function importaTranzactii(): Promise<number> {
           direction,
           description,
           counterparty,
+          counterparty_iban: counterpartyIban,
+          reference: t.entry_reference ?? t.transaction_id ?? null,
+          bank_code: bankCode,
+          status,
           booking_date: t.booking_date ?? t.value_date ?? new Date().toISOString().slice(0, 10),
+          value_date: t.value_date ?? null,
+          booked_at: t.transaction_date ?? null,
+          // Răspunsul băncii, ca atare: reclasificarea se face la citire, fără re-import.
+          raw: t,
         };
       }).filter((r: { amount: number }) => r.amount > 0);
 
