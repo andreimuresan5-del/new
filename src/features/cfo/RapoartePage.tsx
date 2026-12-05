@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useReports, type Report } from './api'
-import { Casete, DeDecis } from './Casete'
+import { RaportCasete } from './Casete'
 import { KpiLista } from './Kpi'
 import { Markdown } from './Markdown'
 import { Bec, Gol, perioada } from './ui'
@@ -84,9 +84,12 @@ export function RapoartePage() {
                   {(r.cards ?? []).length > 0 ? (
                     <>
                       <div className="mt-4">
-                        <Casete casete={r.cards} />
+                        <RaportCasete
+                          reportId={r.id}
+                          casete={r.cards}
+                          intrebari={r.decisions ?? []}
+                        />
                       </div>
-                      <DeDecis reportId={r.id} intrebari={r.decisions ?? []} />
                       <RaportIntreg text={r.body_md} />
                     </>
                   ) : (

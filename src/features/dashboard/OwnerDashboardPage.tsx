@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { DATORII, useAccounts, useInstitutions, zileRamase } from '../banca/api'
 import { useAlerts, useLatestDaily, useRecommendations, type Report } from '../cfo/api'
-import { Casete, DeDecis } from '../cfo/Casete'
+import { RaportCasete } from '../cfo/Casete'
 import { KpiLista } from '../cfo/Kpi'
 import { Bec, perioada } from '../cfo/ui'
 
@@ -197,9 +197,13 @@ export function OwnerDashboardPage() {
               {raport.data.headline}
             </h2>
             <div className="mt-5">
-              <Casete casete={raport.data.cards} max={6} />
+              <RaportCasete
+                reportId={raport.data.id}
+                casete={raport.data.cards}
+                intrebari={raport.data.decisions ?? []}
+                max={6}
+              />
             </div>
-            <DeDecis reportId={raport.data.id} intrebari={raport.data.decisions ?? []} />
             <Link to="/rapoarte" className="mt-6 inline-block text-sm font-medium text-[var(--text-2)] underline">
               Raport complet
             </Link>

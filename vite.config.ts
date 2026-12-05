@@ -61,6 +61,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg}'],
+        cleanupOutdatedCaches: true,
+        // Adresele agentului nu sunt pagini: service worker-ul n-are ce căuta
+        // în ele și nu trebuie să le răspundă cu index.html.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],

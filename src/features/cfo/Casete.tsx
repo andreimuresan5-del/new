@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import { Markdown } from './Markdown'
 import type { Caseta as CasetaT, Intrebare, Severity } from './api'
-import { useRaspunsuri, useRaspundeLaIntrebare } from './api'
+import { LOCATII, useRaspunsuri, useRaspundeLaIntrebare } from './api'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -64,8 +64,7 @@ function liniaDiferentei(c: CasetaT): string | null {
   return bucati.length ? bucati.join(' ') : null
 }
 
-function Caseta({ c }: { c: CasetaT }) {
-  const [deschis, setDeschis] = useState(false)
+function Caseta({ c, deschis, comuta }: { c: CasetaT; deschis: boolean; comuta: () => void }) {
   const areDetalii = !!c.details_md?.trim()
   const diferenta = liniaDiferentei(c)
   const banda = BANDA[c.light]
@@ -74,7 +73,14 @@ function Caseta({ c }: { c: CasetaT }) {
   const continut = (
     <>
       <span className="flex items-baseline justify-between gap-3">
-        <span className="text-[13px] text-[var(--text-2)]">{c.title}</span>
+        <span className="text-[13px] text-[var(--text-2)]">
+          {c.title}
+          {/* „Delivery Astur · Astur" nu spune nimic în plus: dacă titlul
+              numește deja locația, nu o mai repetăm. */}
+          {c.location_id != null && LOCATII[c.location_id]
+            && !c.title.toLowerCase().includes(LOCATII[c.location_id].toLowerCase())
+            ? ` · ${LOCATII[c.location_id]}` : ''}
+        </span>
         {areDetalii && (
           <span className="shrink-0 text-xs text-[var(--text-3)]">
             {deschis ? 'ascunde ▴' : 'detalii ▾'}
@@ -95,7 +101,8 @@ function Caseta({ c }: { c: CasetaT }) {
 
   return (
     <li
-      className={`relative overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
+      id={`caseta-${c.id}`}
+      className={`relative scroll-mt-24 overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
         areDetalii ? 'border-[var(--linie)] hover:border-[var(--linie-tare)]' : 'border-[var(--linie)]'
       }`}
     >
@@ -108,7 +115,7 @@ function Caseta({ c }: { c: CasetaT }) {
       {areDetalii ? (
         <button
           type="button"
-          onClick={() => setDeschis((v) => !v)}
+          onClick={comuta}
           aria-expanded={deschis}
           className="block w-full px-4 py-4 pl-5 text-left"
         >
@@ -127,18 +134,31 @@ function Caseta({ c }: { c: CasetaT }) {
   )
 }
 
-export function Casete({ casete, max }: { casete: CasetaT[]; max?: number }) {
+function Casete({
+  casete, max, deschisId, comuta,
+}: {
+  casete: CasetaT[]; max?: number
+  deschisId: string | null; comuta: (id: string) => void
+}) {
   const [toate, setToate] = useState(false)
   if (!casete?.length) return null
   const limita = max ?? casete.length
-  const vizibile = toate ? casete : casete.slice(0, limita)
+  // O casetă deschisă dintr-o decizie trebuie să se vadă, chiar dacă e a șaptea.
+  const peste = deschisId && casete.findIndex((c) => c.id === deschisId) >= limita
+  const vizibile = toate || peste ? casete : casete.slice(0, limita)
   const ascunse = casete.length - vizibile.length
 
   return (
     <div>
       {/* items-start: o casetă deschisă nu trebuie să întindă vecinele ei. */}
       <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {vizibile.map((c) => <Caseta key={c.id} c={c} />)}
+        {vizibile.map((c) => (
+          <Caseta
+            key={c.id} c={c}
+            deschis={deschisId === c.id}
+            comuta={() => comuta(c.id)}
+          />
+        ))}
       </ul>
       {ascunse > 0 && (
         <button
@@ -153,7 +173,11 @@ export function Casete({ casete, max }: { casete: CasetaT[]; max?: number }) {
   )
 }
 
-function Rand({ reportId, i }: { reportId: string; i: Intrebare }) {
+function Rand({
+  reportId, i, deschideCaseta,
+}: {
+  reportId: string; i: Intrebare; deschideCaseta: (id: string) => void
+}) {
   const raspunsuri = useRaspunsuri(reportId)
   const raspunde = useRaspundeLaIntrebare()
   const dat = (raspunsuri.data ?? []).find((r) => r.question_id === i.id)
@@ -178,7 +202,18 @@ function Rand({ reportId, i }: { reportId: string; i: Intrebare }) {
 
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5">
-      <span className="min-w-[260px] flex-1 text-sm">{i.question}</span>
+      {i.card_id ? (
+        <button
+          type="button"
+          onClick={() => deschideCaseta(i.card_id!)}
+          className="min-w-[260px] flex-1 text-left text-sm underline decoration-[var(--linie-tare)] underline-offset-4 hover:decoration-[var(--text-2)]"
+          title="Deschide caseta pe care se sprijină întrebarea"
+        >
+          {i.question}
+        </button>
+      ) : (
+        <span className="min-w-[260px] flex-1 text-sm">{i.question}</span>
+      )}
       {typeof i.impact_ron === 'number' && Number.isFinite(i.impact_ron) && (
         <span className="cifre whitespace-nowrap text-sm font-bold">{scurtRon(i.impact_ron)} lei</span>
       )}
@@ -193,7 +228,11 @@ function Rand({ reportId, i }: { reportId: string; i: Intrebare }) {
   )
 }
 
-export function DeDecis({ reportId, intrebari }: { reportId: string; intrebari: Intrebare[] }) {
+function DeDecis({
+  reportId, intrebari, deschideCaseta,
+}: {
+  reportId: string; intrebari: Intrebare[]; deschideCaseta: (id: string) => void
+}) {
   if (!intrebari?.length) return null
   return (
     <section className="mt-7">
@@ -201,8 +240,42 @@ export function DeDecis({ reportId, intrebari }: { reportId: string; intrebari: 
         De decis
       </h2>
       <ul className="mt-2.5 space-y-2">
-        {intrebari.map((i) => <Rand key={i.id} reportId={reportId} i={i} />)}
+        {intrebari.map((i) => (
+          <Rand key={i.id} reportId={reportId} i={i} deschideCaseta={deschideCaseta} />
+        ))}
       </ul>
     </section>
+  )
+}
+
+// Casetele și întrebările împart o singură stare: care casetă e deschisă. De
+// aceea stau împreună — o întrebare trimite la cifra pe care se sprijină, iar
+// caseta ei se deschide și se aduce în ecran.
+export function RaportCasete({
+  reportId, casete, intrebari, max,
+}: {
+  reportId: string
+  casete: CasetaT[]
+  intrebari: Intrebare[]
+  max?: number
+}) {
+  const [deschisId, setDeschisId] = useState<string | null>(null)
+
+  function deschideCaseta(id: string) {
+    setDeschisId(id)
+    // După ce React a desenat caseta deschisă, o aducem în ecran.
+    requestAnimationFrame(() => {
+      document.getElementById(`caseta-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  }
+
+  return (
+    <>
+      <Casete
+        casete={casete} max={max} deschisId={deschisId}
+        comuta={(id) => setDeschisId((v) => (v === id ? null : id))}
+      />
+      <DeDecis reportId={reportId} intrebari={intrebari} deschideCaseta={deschideCaseta} />
+    </>
   )
 }

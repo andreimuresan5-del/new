@@ -88,21 +88,37 @@ export default async function handler(req: Req, res: Res) {
     }
   })
 
-  // Beneficiari cunoscuți: cei cu care firma a avut tranzacții mai vechi de 60
-  // de zile. Agentul îi folosește ca să vadă ce e într-adevăr nou.
-  const cutoff = new Date(Date.now() - 60 * 86_400_000).toISOString().slice(0, 10)
-  const { data: vechi } = await db
+  // Beneficiari cunoscuți. Agentul îi folosește ca să vadă ce e într-adevăr nou:
+  // o plată mare către cineva nou e altceva decât aceeași plată către furnizorul
+  // de fiecare lună.
+  //
+  // Regula era „tranzacții mai vechi de 60 de zile". Nu merge: extrasul ING
+  // începe la 30 septembrie și NICIO tranzacție mai veche de 60 de zile n-are
+  // contraparte, deci lista ieșea goală — iar orice plată apărea ca „beneficiar
+  // nou". Acum e cunoscut cine a mai apărut cel puțin de două ori SAU a apărut
+  // prima dată acum mai bine de două săptămâni. Agentul primește și de câte ori
+  // și de când, ca să judece el, nu să creadă o etichetă.
+  const prag = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10)
+  const { data: platile } = await db
     .from('bank_transactions')
-    .select('counterparty, counterparty_iban')
-    .lt('booking_date', cutoff)
+    .select('counterparty, counterparty_iban, booking_date')
     .not('counterparty', 'is', null)
-    .limit(5000)
-  const known_payees = [...new Map(
-    (vechi ?? []).map((t) => [
-      `${t.counterparty}|${t.counterparty_iban ?? ''}`,
-      { name: t.counterparty, iban: mascheaza(t.counterparty_iban) },
-    ]),
-  ).values()]
+    .order('booking_date', { ascending: true })
+    .limit(10000)
+
+  const adunate = new Map<string, { name: string; iban: string | null; times: number; first_seen: string; last_seen: string }>()
+  for (const t of platile ?? []) {
+    const cheie = `${t.counterparty}|${t.counterparty_iban ?? ''}`
+    const x = adunate.get(cheie)
+    if (x) { x.times += 1; x.last_seen = t.booking_date }
+    else adunate.set(cheie, {
+      name: t.counterparty, iban: mascheaza(t.counterparty_iban),
+      times: 1, first_seen: t.booking_date, last_seen: t.booking_date,
+    })
+  }
+  const known_payees = [...adunate.values()]
+    .filter((p) => p.times >= 2 || p.first_seen < prag)
+    .sort((a, b) => b.times - a.times)
 
   res.status(200).json({
     today,
