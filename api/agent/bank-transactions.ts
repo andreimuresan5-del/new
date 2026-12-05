@@ -84,6 +84,12 @@ function felul(t: Rand, numeCont: string): string {
   const cod = String(t.bank_code ?? '').toLowerCase()
   const text = `${t.description ?? ''}`.toLowerCase()
 
+  // Bani mutați între conturile firmei. Se verifică primul: ING le trimite cu
+  // aceeași etichetă ca linia de credit („Unauthorised negative balance
+  // set-off"), iar agentul ignoră linia de credit — un transfer intern pus
+  // acolo ar dispărea din vedere fără ca nimeni să observe.
+  if (t.is_internal) return 'internal_transfer'
+
   // Linia de credit Extra'ROL: trageri și rambursări zilnice. Agentul trebuie să
   // le poată scoate, altfel rambursările arată ca niște cheltuieli uriașe.
   if (/extra.?rol|credit line|credit repayment|negative balance set-off|interest adjustment/.test(cod)) {
@@ -186,7 +192,7 @@ export default async function handler(req: Req, res: Res) {
 
   // ---------- tranzacțiile ----------
   let query = db.from('bank_transactions')
-    .select('external_id, account_id, amount, currency, direction, description, counterparty, counterparty_iban, counterparty_source, reference, bank_code, status, booking_date, value_date, booked_at, raw')
+    .select('external_id, account_id, amount, currency, direction, description, counterparty, counterparty_iban, counterparty_source, reference, bank_code, status, is_internal, booking_date, value_date, booked_at, raw')
     .in('account_id', incluse.map((c: Rand) => c.id))
     .gte('booking_date', from as string)
     .lte('booking_date', to as string)

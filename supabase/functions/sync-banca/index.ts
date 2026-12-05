@@ -249,9 +249,16 @@ async function importaTranzactii(): Promise<number> {
         // ("From account, RO68INGB…"), iar fără filtru am scrie că firma și-a
         // trimis bani singură — exact genul de rând pe care agentul l-ar ridica
         // drept transfer neobișnuit.
-        const ibanDinText = extras.iban && !ibanurileNoastre.has(extras.iban.replace(/\s/g, ""))
+        const ibanTextCurat = extras.iban ? extras.iban.replace(/\s/g, "") : null;
+        const ibanDinText = ibanTextCurat && !ibanurileNoastre.has(ibanTextCurat)
           ? extras.iban
           : null;
+        // Bani mutați între conturile firmei. Se vede acum, cât timp IBAN-ul e
+        // încă în mână: mai jos îl scoatem din contraparte, și semnul s-ar pierde.
+        const intern = Boolean(
+          (ibanTextCurat && ibanurileNoastre.has(ibanTextCurat)) ||
+          (ibanCurat && ibanurileNoastre.has(ibanCurat) && ibanCurat !== (acc.iban ?? "").replace(/\s/g, "")),
+        );
         const counterparty = numeDinCamp ?? extras.nume;
         const counterpartyIban = ibanValid ?? ibanDinText;
         const sursaContraparte = numeDinCamp || ibanValid
@@ -280,6 +287,7 @@ async function importaTranzactii(): Promise<number> {
           counterparty,
           counterparty_iban: counterpartyIban,
           counterparty_source: sursaContraparte,
+          is_internal: intern,
           reference: t.entry_reference ?? t.transaction_id ?? null,
           bank_code: bankCode,
           status,
