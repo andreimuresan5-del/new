@@ -119,7 +119,7 @@ function MiniGrafic({ serie, scara }: { serie: { zi: string; valoare: number }[]
                   style={{
                     height: `${Math.max(h, 1)}%`,
                     [pozitiv ? 'bottom' : 'top']: '50%',
-                    background: pozitiv ? 'var(--bun)' : 'var(--grav)',
+                    background: pozitiv ? 'rgba(47,138,76,.55)' : 'rgba(200,55,45,.5)',
                   }}
                 />
               </div>
@@ -128,7 +128,7 @@ function MiniGrafic({ serie, scara }: { serie: { zi: string; valoare: number }[]
         </div>
         {/* Linia lui zero, o dată peste tot graficul: desenată pe fiecare
             coloană, rămânea ascunsă sub bare. */}
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-[var(--text)]" />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[var(--linie-tare)]" />
       </div>
       <div className="mt-1 flex justify-between text-[11px] text-[var(--text-3)]">
         <span>{ziScurta(serie[0].zi)}</span>
@@ -194,14 +194,14 @@ export function BreakEven({ randuri }: { randuri: Metrica[] }) {
       >
         {/* Cifra stă deasupra marcatorului, nu într-un colț: ochiul o citește
             în același loc în care citește poziția. */}
-        <div className="relative h-10">
+        <div className="relative h-9">
           <span
-            className="absolute -translate-x-1/2 whitespace-nowrap"
+            className="absolute -translate-x-1/2 whitespace-nowrap text-center"
             style={{ left: `${pozEticheta}%` }}
           >
-            <span className="block text-xs text-[var(--text-2)]">Luna până ieri</span>
+            <span className="block text-[11px] text-[var(--text-3)]">Luna până ieri</span>
             <span
-              className="cifre block text-[26px] font-bold leading-none tracking-tight"
+              className="cifre block text-[22px] font-bold leading-tight tracking-tight"
               style={{ color: pierdere ? 'var(--grav-text)' : 'var(--bun-text)' }}
             >
               {cuSemn(s.rezultatLuna)}
@@ -209,30 +209,36 @@ export function BreakEven({ randuri }: { randuri: Metrica[] }) {
           </span>
         </div>
 
-        <div className="relative mt-2 h-7">
+        {/* Banda e subțire și palidă dinadins. Restul tabloului e alb cu linii
+            fine, iar culoarea apare doar ca o dungă pe marginea casetelor: o
+            bară lată, în culori pline, ar fi singurul bloc de culoare din
+            ecran și ar trage ochiul de la cifre. Informația o poartă cifra și
+            marcatorul; banda spune doar în ce parte. */}
+        <div className="relative mt-2 h-1.5">
           <span
             aria-hidden
-            className="absolute inset-y-0 left-0 w-1/2 rounded-l-[6px]"
-            style={{ background: 'linear-gradient(to right, var(--grav) 0%, var(--serie-2) 55%, var(--atentie) 100%)' }}
+            className="absolute inset-y-0 left-0 w-1/2 rounded-l-full"
+            style={{ background: 'linear-gradient(to right, rgba(200,55,45,.55) 0%, rgba(224,106,38,.34) 55%, rgba(201,138,0,.18) 100%)' }}
           />
           <span
             aria-hidden
-            className="absolute inset-y-0 right-0 w-1/2 rounded-r-[6px]"
-            style={{ background: 'linear-gradient(to right, #86c79a 0%, var(--bun) 55%, #1d5c33 100%)' }}
+            className="absolute inset-y-0 right-0 w-1/2 rounded-r-full"
+            style={{ background: 'linear-gradient(to right, rgba(47,138,76,.18) 0%, rgba(47,138,76,.40) 55%, rgba(47,138,76,.62) 100%)' }}
           />
           {/* Linia lui zero: unde se acoperă costurile. */}
-          <span aria-hidden className="absolute inset-y-[-3px] left-1/2 w-[2px] -translate-x-1/2 rounded-full bg-[var(--text)]" />
-          {/* Marcatorul are nevoie de lățime reală plus un contur de culoarea
-              cardului, altfel se pierde în gradient. */}
+          <span aria-hidden className="absolute inset-y-[-4px] left-1/2 w-px -translate-x-1/2 bg-[var(--linie-tare)]" />
+          {/* Marcatorul e singurul lucru închis la culoare de pe bandă — acolo
+              trebuie să cadă ochiul. Conturul de culoarea cardului îl desprinde
+              de bandă fără să-l îngroașe. */}
           <span
-            className="absolute inset-y-[-6px] w-[10px] -translate-x-1/2 rounded-full bg-[var(--text)] ring-2 ring-[var(--card)]"
+            className="absolute inset-y-[-5px] w-[3px] -translate-x-1/2 rounded-full bg-[var(--text)] ring-2 ring-[var(--card)]"
             style={{ left: `${poz}%` }}
             role="img"
             aria-label={`Luna până ieri: ${cuSemn(s.rezultatLuna)}, pe o scară de ±${lei(s.scara)} lei`}
           />
         </div>
 
-        <div className="mt-1.5 flex justify-between text-[11px] text-[var(--text-3)]">
+        <div className="mt-2 flex justify-between text-[11px] text-[var(--text-3)]">
           <span>−{lei(s.scara)}</span>
           <span>break-even</span>
           <span>+{lei(s.scara)}</span>
