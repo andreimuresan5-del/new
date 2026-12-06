@@ -11,7 +11,8 @@ import { db, guard, type Req, type Res } from '../_lib/agent'
 
 const light = z.enum(['green', 'yellow', 'red'])
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-const unit = z.enum(['RON', 'pct', 'count', 'days'])
+// `weeks` pentru acoperirea cu bani: se citește direct, fără împărțire în cap.
+const unit = z.enum(['RON', 'pct', 'count', 'days', 'weeks'])
 
 // Casetele raportului. Limitele nu sunt capricii: `title` peste 30 de caractere
 // rupe caseta pe telefon, iar un `verdict` de două fraze nu se mai citește

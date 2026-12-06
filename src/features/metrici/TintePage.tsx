@@ -22,6 +22,10 @@ const INDICATORI: { cheie: string; nume: string; unit: Tinta['unit'] }[] = [
   { cheie: 'labour_cost_pct', nume: 'Cost personal', unit: 'pct' },
   { cheie: 'avg_check', nume: 'Bon mediu', unit: 'RON' },
   { cheie: 'covers', nume: 'Clienți', unit: 'count' },
+  // Costurile fixe lunare. Agentul le citește din current_targets și fără ele
+  // nu poate calcula nici EBITDA, nici prime cost pe cifre reale.
+  { cheie: 'labour_cost_total', nume: 'Cost total personal (lună)', unit: 'RON' },
+  { cheie: 'rent_monthly', nume: 'Chirie (lună)', unit: 'RON' },
 ]
 
 function numeIndicator(cheie: string): string {

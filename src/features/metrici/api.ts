@@ -12,7 +12,7 @@ export interface Metrica {
   location_id: number | null
   metric: string
   value: number
-  unit: 'RON' | 'pct' | 'count' | 'days'
+  unit: 'RON' | 'pct' | 'count' | 'days' | 'weeks'
   source: string
 }
 
@@ -22,7 +22,7 @@ export interface Tinta {
   location_id: number | null
   metric: string
   value: number | null
-  unit: 'RON' | 'pct' | 'count' | 'days' | null
+  unit: 'RON' | 'pct' | 'count' | 'days' | 'weeks' | null
   warn_value: number | null
   crit_value: number | null
   note: string | null
@@ -91,6 +91,14 @@ export function cuAni(zi: string, n: number): string {
 
 export function inceputDeLuna(zi: string): string { return `${zi.slice(0, 7)}-01` }
 
+// Indicatori care sunt RATE, nu cantități: nu se adună pe grup, se mediază.
+// Unitatea nu e de ajuns ca să-i recunoști — „vânzări pe oră lucrată" are
+// unitatea RON, dar 110 lei/oră la Astur și 150 la Drunken Rat nu fac 260
+// lei/oră pe firmă. Prima dată caseta chiar scria 260.
+const RATE = new Set([
+  'revenue_per_labour_hour', 'avg_check', 'labour_cost_per_hour',
+])
+
 function potrivit(m: Metrica, metric: string, locatie: number | null | 'oricare'): boolean {
   if (m.metric !== metric) return false
   if (locatie === 'oricare') return true
@@ -107,12 +115,13 @@ export function valoareaZilei(
     if (peGrup) return peGrup.value
     const peLocatii = randuri.filter((m) => m.day === zi && m.metric === metric && m.location_id != null)
     if (peLocatii.length === 0) return null
-    // Leii și bucățile se adună. Procentele și zilele NU: food cost 36% la
-    // Astur și 28% la Drunken Rat nu fac 64% pe grup. Fără media asta, caseta
-    // arăta un food cost de 63,5% și părea o catastrofă.
-    const procentual = peLocatii[0].unit === 'pct' || peLocatii[0].unit === 'days'
+    // Leii și bucățile se adună. Procentele, zilele, săptămânile și ratele NU:
+    // food cost 36% la Astur și 28% la Drunken Rat nu fac 64% pe grup. Fără
+    // media asta, caseta arăta un food cost de 63,5% și părea o catastrofă.
+    const u = peLocatii[0].unit
+    const seMediaza = u === 'pct' || u === 'days' || u === 'weeks' || RATE.has(metric)
     const total = peLocatii.reduce((s, m) => s + m.value, 0)
-    return procentual ? total / peLocatii.length : total
+    return seMediaza ? total / peLocatii.length : total
   }
   const r = randuri.find((m) => m.day === zi && potrivit(m, metric, locatie))
   return r ? r.value : null

@@ -1,253 +1,239 @@
-// Acasă: șase casete fixe și ce trebuie făcut azi.
+// Acasă: șase indicatori de conducere, citiți din `cfo_metrics`.
 //
-// Fixe înseamnă aceleași șase, în aceeași ordine, în fiecare zi. Se calculează
-// din `cfo_metrics` și `cfo_targets`, NU din raportul agentului: un tablou care
-// citește ultimul raport arată ce a ales agentul să scrie în ziua aia.
+// Se citește ULTIMA valoare a fiecărui indicator, oricât de veche. Sunt cifre
+// săptămânale (agentul le pune pe duminică); dacă am cere „ieri", pagina ar fi
+// goală șase zile din șapte.
 //
-// Când o cifră lipsește, caseta spune DE CE lipsește. „—" ar face aplicația să
-// pară stricată exact atunci când de fapt nu i s-au dat datele.
+// Când un indicator lipsește, caseta scrie „fără date încă". NU zero: zero e o
+// cifră, și ar însemna altceva — un EBITDA de 0 nu e același lucru cu un EBITDA
+// pe care nu-l știm.
 
 import { Link } from 'react-router-dom'
 import { LOCATII, useAlerts, useRecommendations, useLatestDaily } from '../cfo/api'
-import {
-  azi, cuAni, cuZile, inceputDeLuna, locatiiCuDate, suma, tintaCurenta, ultima,
-  useMetrici, useTinte, valoareaZilei, zileCuDate,
-  type Metrica, type Tinta,
-} from '../metrici/api'
+import { scurtRon } from '../cfo/Casete'
+import { ultima, useMetrici, useTinte, type Metrica, type Tinta } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
 import { useFonduriProprii } from '../banci/api'
 import { CaseteFixe, DeFacutAzi, type CasetaFixa, type DeFacut } from './AcasaCasete'
-import { scurtRon } from '../cfo/Casete'
 
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
-function lei(v: number): string { return `${scurtRon(v)} lei` }
+const FARA = 'fără date încă'
+
 function pct(v: number): string { return `${nr1.format(v).replace(',0', '')}%` }
+function lei(v: number): string { return `${scurtRon(v)} lei` }
+function semn(v: number): string { return v >= 0 ? '+' : '−' }
+function zs(zi: string): string { return `${zi.slice(8, 10)}.${zi.slice(5, 7)}` }
 
-function ziuaSaptamanii(zi: string): string {
-  return new Date(`${zi}T12:00:00Z`).toLocaleDateString('ro-RO', { weekday: 'long' })
+// Costul real al personalului e o țintă, nu o măsurătoare: fără el, EBITDA și
+// prime cost se calculează pe o estimare, iar caseta trebuie s-o spună.
+function faraCostPersonal(tinte: Tinta[], locatii: number[]): number[] {
+  return locatii.filter((l) => !tinte.some(
+    (t) => t.metric === 'labour_cost_total' && t.location_id === l,
+  ))
+}
+
+function numeLocatii(ids: number[]): string {
+  return ids.map((l) => LOCATII[l] ?? `locația ${l}`).join(' și ')
 }
 
 // ---------- cele șase ----------
 
-function vanzariIeri(m: Metrica[]): CasetaFixa {
-  const ieri = cuZile(azi(), -1)
-  const v = valoareaZilei(m, 'revenue_net', ieri, 'grup')
-  if (v == null) {
+function cashRunway(m: Metrica[]): CasetaFixa {
+  // Agentul poate trimite ori săptămâni, ori zile. Le acceptăm pe amândouă:
+  // altfel caseta ar fi goală din cauza unei unități, nu a lipsei cifrei.
+  const sapt = ultima(m, 'cash_runway_weeks', 'grup')
+  const zile = ultima(m, 'cash_runway_days', 'grup')
+  const valoare = sapt?.valoare ?? (zile ? zile.valoare / 7 : null)
+
+  if (valoare == null) {
     return {
-      cheie: 'vanzari-ieri', eticheta: 'Vânzări ieri · grup', valoare: null,
-      lipsa: 'Agentul n-a trimis încă vânzările de ieri.', to: '/vanzari',
+      cheie: 'runway', eticheta: 'Cash runway', valoare: null,
+      lipsa: FARA, to: '/indicator/cash_runway_weeks',
     }
   }
-  const randuri: CasetaFixa['randuri'] = []
-  const saptTrecuta = valoareaZilei(m, 'revenue_net', cuZile(ieri, -7), 'grup')
-  let banda: CasetaFixa['banda']
-  if (saptTrecuta != null && saptTrecuta > 0) {
-    const dif = v - saptTrecuta
-    const p = (dif / saptTrecuta) * 100
-    banda = p <= -10 ? 'red' : p < 0 ? 'yellow' : 'green'
-    randuri.push({
-      text: `${dif >= 0 ? '↑' : '↓'} ${scurtRon(Math.abs(dif))} · ${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p))}% vs ${ziuaSaptamanii(ieri)}a trecută`,
-      stare: banda,
-    })
-  } else {
-    randuri.push({ text: `fără ${ziuaSaptamanii(ieri)}a trecută, nu există comparație` })
+  const banda: CasetaFixa['banda'] = valoare < 2 ? 'red' : valoare < 4 ? 'yellow' : 'green'
+  const zi = (sapt ?? zile)!.zi
+  return {
+    cheie: 'runway', eticheta: 'Cash runway',
+    valoare: `${nr1.format(valoare).replace(',0', '')} săpt.`,
+    randuri: [
+      {
+        text: valoare < 2 ? 'sub două săptămâni'
+          : valoare < 4 ? 'sub patru săptămâni' : 'peste patru săptămâni',
+        stare: banda,
+      },
+      { text: sapt ? `la ${zs(zi)}` : `din ${nr0.format(zile!.valoare)} zile, la ${zs(zi)}` },
+    ],
+    banda, to: '/indicator/cash_runway_weeks',
   }
-  const a = valoareaZilei(m, 'revenue_net', ieri, 1)
-  const d = valoareaZilei(m, 'revenue_net', ieri, 2)
-  if (a != null || d != null) {
-    randuri.push({
-      text: [a != null ? `Astur ${scurtRon(a)}` : null, d != null ? `Drunken Rat ${scurtRon(d)}` : null]
-        .filter(Boolean).join(' · '),
-    })
-  }
-  return { cheie: 'vanzari-ieri', eticheta: 'Vânzări ieri · grup', valoare: lei(v), randuri, banda, to: '/vanzari' }
 }
 
-function lunaCurenta(m: Metrica[], t: Tinta[]): CasetaFixa {
-  const ieri = cuZile(azi(), -1)
-  const start = inceputDeLuna(ieri)
-  const v = suma(m, 'revenue_net', start, ieri, 'grup')
-  const tinte = t.filter((x) => x.metric === 'revenue_net' && x.period_start <= ieri && x.period_end >= ieri)
-  const tintaTotal = tinte.length ? tinte.reduce((s, x) => s + (x.value ?? 0), 0) : null
-
-  if (v == null) {
-    return {
-      cheie: 'luna', eticheta: 'Luna curentă · până ieri', valoare: null,
-      lipsa: tintaTotal == null
-        ? 'Lipsesc și vânzările zilnice, și ținta lunară.'
-        : 'Agentul n-a trimis încă vânzările pe zi.',
-      to: '/vanzari',
-    }
-  }
-
-  const randuri: CasetaFixa['randuri'] = []
-  let banda: CasetaFixa['banda']
-  if (tintaTotal) {
-    // Ritmul contează, nu totalul: pe 6 decembrie, 20% din țintă e normal.
-    const zileLuna = new Date(Date.UTC(Number(ieri.slice(0, 4)), Number(ieri.slice(5, 7)), 0)).getUTCDate()
-    const trecute = Number(ieri.slice(8, 10))
-    const asteptat = tintaTotal * (trecute / zileLuna)
-    const procentDinTinta = (v / tintaTotal) * 100
-    const fataDeRitm = asteptat > 0 ? ((v - asteptat) / asteptat) * 100 : 0
-    banda = fataDeRitm <= -15 ? 'red' : fataDeRitm < 0 ? 'yellow' : 'green'
-    randuri.push({ text: `${Math.round(procentDinTinta)}% din ținta de ${scurtRon(tintaTotal)}`, stare: banda })
-    randuri.push({ text: `în ritmul ăsta ar ieși ${scurtRon((v / trecute) * zileLuna)} până la final` })
-  } else {
-    randuri.push({ text: 'nu există țintă lunară pusă' })
-  }
-
-  // Anul trecut: comparăm doar dacă acoperă aceleași locații. Istoricul
-  // importat e numai Astur; pus față în față cu grupul de acum, ar arăta o
-  // creștere de 300% care nu s-a întâmplat.
-  const startAnTrecut = cuAni(start, -1)
-  const ieriAnTrecut = cuAni(ieri, -1)
-  const anTrecut = suma(m, 'revenue_net', startAnTrecut, ieriAnTrecut, 'grup')
-  const locAcum = locatiiCuDate(m, 'revenue_net', start, ieri)
-  const locAtunci = locatiiCuDate(m, 'revenue_net', startAnTrecut, ieriAnTrecut)
-  const aceleasiLocatii = locAcum.size === locAtunci.size
-    && [...locAcum].every((l) => locAtunci.has(l))
-
-  if (anTrecut != null && anTrecut > 0 && aceleasiLocatii) {
-    const p = ((v - anTrecut) / anTrecut) * 100
-    randuri.push({ text: `anul trecut, aceleași zile: ${scurtRon(anTrecut)} (${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p))}%)` })
-  } else if (anTrecut != null && anTrecut > 0) {
-    const numeLoc = [...locAtunci].map((l) => (l == null ? 'grup' : LOCATII[l] ?? `locația ${l}`)).join(' și ')
-    randuri.push({ text: `anul trecut avem doar ${numeLoc}: ${scurtRon(anTrecut)} — nu se compară` })
-  } else {
-    randuri.push({ text: 'anul trecut: fără date' })
-  }
-
-  return { cheie: 'luna', eticheta: 'Luna curentă · până ieri', valoare: lei(v), randuri, banda, to: '/vanzari' }
-}
-
-function baniDisponibili(
-  m: Metrica[], proprii: { valoare: number; dedus: boolean } | null,
-): CasetaFixa {
-  // Banii din bancă se citesc direct din conturi, nu din ce raportează agentul:
-  // la ING, soldul trimis de bancă include linia de credit netrasă, iar agentul
-  // îl copiază ca atare. Aici se scade.
-  const conturi = proprii ? { valoare: proprii.valoare, zi: '' } : ultima(m, 'cash_balance', 'grup')
-  const casa = ultima(m, 'cash_on_hand', 'grup')
-  if (!conturi && !casa) {
-    return {
-      cheie: 'bani', eticheta: 'Bani disponibili', valoare: null,
-      lipsa: 'Nici soldul conturilor, nici numerarul din casă n-au ajuns încă.', to: '/banca',
-    }
-  }
-  const total = (conturi?.valoare ?? 0) + (casa?.valoare ?? 0)
-  const randuri: CasetaFixa['randuri'] = []
-  let banda: CasetaFixa['banda']
-
-  const zile = ultima(m, 'runway_days', 'grup')
-  if (zile && !proprii?.dedus) {
-    const sapt = zile.valoare / 7
-    banda = sapt < 2 ? 'red' : sapt < 4 ? 'yellow' : 'green'
-    randuri.push({ text: `acoperă ${nr1.format(sapt).replace(',0', '')} săptămâni de plăți`, stare: banda })
-  } else if (zile) {
-    // Agentul a calculat acoperirea pe soldul brut al băncii, care includea
-    // linia de credit netrasă. Arătată aici, lângă fondurile proprii, ar fi o
-    // liniște falsă — mai bine lipsește până o recalculează el.
-    banda = 'yellow'
-    randuri.push({ text: 'acoperirea e de recalculat: agentul o face pe soldul brut', stare: 'yellow' })
-  }
-
-  // Dacă numerarul din casă lipsește, se spune — altfel cifra pare să-l includă.
-  randuri.push({
-    text: casa
-      ? `conturi ${scurtRon(conturi?.valoare ?? 0)} · casă ${scurtRon(casa.valoare)}`
-      : 'doar conturile ING; numerarul din casă nu e raportat',
-  })
-  if (proprii?.dedus) {
-    randuri.push({ text: 'fără linia de credit netrasă' })
-  }
-
-  return { cheie: 'bani', eticheta: 'Bani disponibili', valoare: lei(total), randuri, banda, to: '/banca' }
-}
-
-function furnizoriRestanti(
-  m: Metrica[], proprii: { valoare: number; dedus: boolean } | null,
-): CasetaFixa {
-  const u = ultima(m, 'overdue_payables', 'grup')
-  if (!u) {
-    return {
-      cheie: 'furnizori', eticheta: 'Furnizori restanți', valoare: null,
-      lipsa: 'Agentul n-a trimis încă facturile restante.', to: '/furnizori',
-    }
-  }
-  // Comparația se face cu fondurile PROPRII. Cu soldul brut al ING, care
-  // include linia netrasă, scria „banii din conturi acoperă suma" pentru 174k
-  // pe care firma nu îi are — și cineva ar fi plătit crezând că îi are.
-  const bani = proprii ? { valoare: proprii.valoare } : ultima(m, 'cash_balance', 'grup')
-  const randuri: CasetaFixa['randuri'] = []
-  let banda: CasetaFixa['banda'] = u.valoare > 0 ? 'yellow' : 'green'
-  if (bani) {
-    const acoperit = u.valoare <= bani.valoare
-    banda = u.valoare === 0 ? 'green' : acoperit ? 'yellow' : 'red'
-    randuri.push({
-      text: acoperit
-        ? 'fondurile proprii acoperă suma'
-        : `peste fondurile proprii (${scurtRon(bani.valoare)} lei)`,
-      stare: banda,
-    })
-  }
-  randuri.push({ text: `la ${u.zi.slice(8, 10)}.${u.zi.slice(5, 7)}` })
-  return { cheie: 'furnizori', eticheta: 'Furnizori restanți', valoare: lei(u.valoare), randuri, banda, to: '/furnizori' }
-}
-
-function foodCost(m: Metrica[]): CasetaFixa {
-  const grup = ultima(m, 'food_cost_real', 'grup')
+function ebitda(m: Metrica[], tinte: Tinta[]): CasetaFixa {
+  const grup = ultima(m, 'ebitda_mtd', 'grup')
   if (!grup) {
     return {
-      cheie: 'food-cost', eticheta: 'Food cost real', valoare: null,
-      lipsa: 'Nu există încă nicio măsurătoare săptămânală.', to: '/stocuri',
+      cheie: 'ebitda', eticheta: 'EBITDA lunar', valoare: null,
+      lipsa: FARA, to: '/indicator/ebitda_mtd',
     }
   }
-  const a = ultima(m, 'food_cost_real', 1)
-  const d = ultima(m, 'food_cost_real', 2)
-  const randuri: CasetaFixa['randuri'] = []
-  const banda: CasetaFixa['banda'] = grup.valoare > 35 ? 'red' : grup.valoare > 30 ? 'yellow' : 'green'
-  randuri.push({
-    text: grup.valoare > 30 ? `peste 30%` : 'sub 30%',
+  const grupPct = ultima(m, 'ebitda_mtd_pct', 'grup')
+  const banda: CasetaFixa['banda'] = grup.valoare < 0 ? 'red' : 'green'
+  const randuri: CasetaFixa['randuri'] = [{
+    text: grupPct ? `${pct(grupPct.valoare)} din vânzări` : (grup.valoare < 0 ? 'negativ' : 'pozitiv'),
     stare: banda,
-  })
-  randuri.push({
-    text: [a ? `Astur ${pct(a.valoare)}` : null, d ? `Drunken Rat ${pct(d.valoare)}` : null]
-      .filter(Boolean).join(' · ') || `măsurat la ${grup.zi.slice(8, 10)}.${grup.zi.slice(5, 7)}`,
-  })
-  return { cheie: 'food-cost', eticheta: 'Food cost real', valoare: pct(grup.valoare), randuri, banda, to: '/stocuri' }
+  }]
+
+  const peLocatii = [1, 2]
+    .map((l) => ({ l, v: ultima(m, 'ebitda_mtd', l), p: ultima(m, 'ebitda_mtd_pct', l) }))
+    .filter((x) => x.v)
+  if (peLocatii.length) {
+    randuri.push({
+      text: peLocatii.map((x) =>
+        `${LOCATII[x.l]} ${semn(x.v!.valoare)}${scurtRon(Math.abs(x.v!.valoare))}${x.p ? ` (${pct(x.p.valoare)})` : ''}`,
+      ).join(' · '),
+    })
+  }
+  const fara = faraCostPersonal(tinte, [1, 2])
+  if (fara.length) randuri.push({ text: `fără costul real al personalului la ${numeLocatii(fara)}` })
+
+  return {
+    cheie: 'ebitda', eticheta: 'EBITDA lunar',
+    valoare: `${semn(grup.valoare)}${scurtRon(Math.abs(grup.valoare))} lei`,
+    randuri, banda, to: '/indicator/ebitda_mtd',
+  }
 }
 
-function asturFataDePrag(m: Metrica[], t: Tinta[]): CasetaFixa {
-  const ieri = cuZile(azi(), -1)
-  const start = inceputDeLuna(ieri)
-  const total = suma(m, 'revenue_net', start, ieri, 1)
-  const zile = zileCuDate(m, 'revenue_net', start, ieri, 1)
-  const prag = tintaCurenta(t, 'revenue_net_daily_breakeven', 1, ieri)
+function primeCost(m: Metrica[], tinte: Tinta[]): CasetaFixa {
+  const grup = ultima(m, 'prime_cost_pct', 'grup')
+  if (!grup) {
+    return {
+      cheie: 'prime', eticheta: 'Prime cost', valoare: null,
+      lipsa: FARA, to: '/indicator/prime_cost_pct',
+    }
+  }
+  const banda: CasetaFixa['banda'] = grup.valoare > 70 ? 'red' : grup.valoare > 65 ? 'yellow' : 'green'
+  const randuri: CasetaFixa['randuri'] = [{
+    text: grup.valoare > 70 ? 'peste 70%' : grup.valoare > 65 ? 'între 65 și 70%' : 'sub 65%',
+    stare: banda,
+  }]
 
-  if (total == null || zile === 0) {
-    return {
-      cheie: 'astur-prag', eticheta: 'Astur față de prag', valoare: null,
-      lipsa: 'Nu există vânzări pe zi la Astur în luna asta.', to: '/vanzari',
-    }
+  const peLocatii = [1, 2].map((l) => ({ l, v: ultima(m, 'prime_cost_pct', l) })).filter((x) => x.v)
+  if (peLocatii.length) {
+    randuri.push({ text: peLocatii.map((x) => `${LOCATII[x.l]} ${pct(x.v!.valoare)}`).join(' · ') })
   }
-  const media = total / zile
-  if (!prag?.value) {
-    return {
-      cheie: 'astur-prag', eticheta: 'Astur față de prag', valoare: `${scurtRon(media)} lei/zi`,
-      randuri: [{ text: 'pragul zilnic nu e pus în ținte' }, { text: `media lunii, ${zile} zile` }],
-      to: '/tinte',
-    }
-  }
-  const dif = media - prag.value
-  const banda: CasetaFixa['banda'] = dif < -prag.value * 0.1 ? 'red' : dif < 0 ? 'yellow' : 'green'
+
+  // `prime_cost_basis = 0` înseamnă că nu s-a folosit consumul real, ci rețeta.
+  const baza = ultima(m, 'prime_cost_basis', 'grup')
+  if (baza && baza.valoare === 0) randuri.push({ text: 'pe food cost teoretic' })
+
+  const fara = faraCostPersonal(tinte, [1, 2])
+  if (fara.length) randuri.push({ text: `fără costul real al personalului la ${numeLocatii(fara)}` })
+
   return {
-    cheie: 'astur-prag', eticheta: 'Astur față de prag', valoare: `${scurtRon(media)} lei/zi`,
+    cheie: 'prime', eticheta: 'Prime cost', valoare: pct(grup.valoare),
+    randuri, banda, to: '/indicator/prime_cost_pct',
+  }
+}
+
+function crestere(m: Metrica[]): CasetaFixa {
+  const grup = ultima(m, 'revenue_yoy_pct', 'grup')
+  const oaspeti = ultima(m, 'guests_yoy_pct', 'grup')
+
+  const randuri: CasetaFixa['randuri'] = []
+  let banda: CasetaFixa['banda']
+  let valoare: string | null = null
+
+  if (grup) {
+    valoare = `${semn(grup.valoare)}${pct(Math.abs(grup.valoare))}`
+    banda = grup.valoare < -10 ? 'red' : grup.valoare < 0 ? 'yellow' : 'green'
+    randuri.push({ text: 'vânzări față de anul trecut', stare: banda })
+    if (oaspeti) {
+      randuri.push({ text: `clienți ${semn(oaspeti.valoare)}${pct(Math.abs(oaspeti.valoare))} față de anul trecut` })
+    }
+  }
+
+  // Unde nu avem an trecut (Drunken Rat), ținem locul cu trendul pe 4 săptămâni
+  // — dar sub eticheta lui, nu strecurat ca și cum ar fi aceeași comparație.
+  const trend = [1, 2]
+    .map((l) => ({ l, y: ultima(m, 'revenue_yoy_pct', l), t: ultima(m, 'revenue_4w_trend_pct', l) }))
+    .filter((x) => !x.y && x.t)
+  for (const x of trend) {
+    randuri.push({ text: `${LOCATII[x.l]}: trend 4 săpt. ${semn(x.t!.valoare)}${pct(Math.abs(x.t!.valoare))}` })
+  }
+
+  if (!valoare && trend.length === 0) {
+    return {
+      cheie: 'crestere', eticheta: 'Creștere', valoare: null,
+      lipsa: FARA, to: '/indicator/revenue_yoy_pct',
+    }
+  }
+  if (!valoare) {
+    const x = trend[0]
+    valoare = `${semn(x.t!.valoare)}${pct(Math.abs(x.t!.valoare))}`
+    banda = x.t!.valoare < 0 ? 'yellow' : 'green'
+    randuri.unshift({ text: 'trend 4 săpt., fără an trecut', stare: banda })
+  }
+
+  return { cheie: 'crestere', eticheta: 'Creștere', valoare, randuri, banda, to: '/indicator/revenue_yoy_pct' }
+}
+
+function presiuneaDatoriilor(m: Metrica[], proprii: { valoare: number } | null): CasetaFixa {
+  const restante = ultima(m, 'overdue_30plus', 'grup')
+  const scadente = ultima(m, 'debt_due_30d', 'grup')
+  if (!restante && !scadente) {
+    return {
+      cheie: 'datorii', eticheta: 'Presiunea datoriilor', valoare: null,
+      lipsa: FARA, to: '/indicator/overdue_30plus',
+    }
+  }
+
+  const total = (restante?.valoare ?? 0) + (scadente?.valoare ?? 0)
+  const bani = proprii ? proprii.valoare : (ultima(m, 'cash_balance', 'grup')?.valoare ?? null)
+
+  const randuri: CasetaFixa['randuri'] = []
+  let banda: CasetaFixa['banda']
+  if (bani != null) {
+    banda = total > bani ? 'red' : total > bani * 0.7 ? 'yellow' : 'green'
+    randuri.push({
+      text: total > bani
+        ? `peste banii din conturi (${scurtRon(bani)} lei)`
+        : `acoperite de banii din conturi (${scurtRon(bani)} lei)`,
+      stare: banda,
+    })
+  }
+  randuri.push({
+    text: [
+      restante ? `restante peste 30 de zile ${scurtRon(restante.valoare)}` : null,
+      scadente ? `scadente în 30 de zile ${scurtRon(scadente.valoare)}` : null,
+    ].filter(Boolean).join(' · '),
+  })
+
+  return {
+    cheie: 'datorii', eticheta: 'Presiunea datoriilor', valoare: lei(total),
+    randuri, banda, to: '/indicator/overdue_30plus',
+  }
+}
+
+function peOraLucrata(m: Metrica[]): CasetaFixa {
+  const peLocatii = [1, 2].map((l) => ({ l, v: ultima(m, 'revenue_per_labour_hour', l) })).filter((x) => x.v)
+  const grup = ultima(m, 'revenue_per_labour_hour', 'grup')
+  if (peLocatii.length === 0 && !grup) {
+    return {
+      cheie: 'ora', eticheta: 'Vânzări pe oră lucrată', valoare: null, lipsa: FARA,
+      to: '/indicator/revenue_per_labour_hour',
+    }
+  }
+  const valoare = grup?.valoare ?? (peLocatii.reduce((s, x) => s + x.v!.valoare, 0) / peLocatii.length)
+  return {
+    cheie: 'ora', eticheta: 'Vânzări pe oră lucrată',
+    valoare: `${nr0.format(Math.round(valoare))} lei/oră`,
     randuri: [
-      { text: `${dif >= 0 ? '↑' : '↓'} ${scurtRon(Math.abs(dif))} ${dif >= 0 ? 'peste' : 'sub'} pragul de ${scurtRon(prag.value)}`, stare: banda },
-      { text: `media lunii, ${zile} ${zile === 1 ? 'zi' : 'zile'}` },
+      { text: peLocatii.map((x) => `${LOCATII[x.l]} ${nr0.format(Math.round(x.v!.valoare))}`).join(' · ') || 'pe grup' },
+      ...(grup ? [] : [{ text: 'media locațiilor' }]),
     ],
-    banda, to: '/vanzari',
+    to: '/indicator/revenue_per_labour_hour',
   }
 }
 
@@ -263,27 +249,34 @@ export function AcasaPage() {
 
   const m = metrici.data ?? []
   const t = tinte.data ?? []
+  const seIncarca = metrici.isLoading || tinte.isLoading
 
-  const casete: CasetaFixa[] = metrici.isLoading || tinte.isLoading
-    ? []
-    : [
-        vanzariIeri(m), lunaCurenta(m, t), baniDisponibili(m, proprii.seIncarca ? null : proprii),
-        furnizoriRestanti(m, proprii.seIncarca ? null : proprii), foodCost(m), asturFataDePrag(m, t),
-      ]
+  const casete: CasetaFixa[] = seIncarca ? [] : [
+    cashRunway(m),
+    ebitda(m, t),
+    primeCost(m, t),
+    crestere(m),
+    presiuneaDatoriilor(m, proprii.seIncarca ? null : proprii),
+    peOraLucrata(m),
+  ]
 
   const rosii = (alerte.data ?? []).filter((a) => a.severity === 'red')
   const deDecis = (recomandari.data ?? []).filter((r) => r.status === 'proposed')
-  const intrebari = (raport.data?.decisions ?? [])
+  const intrebari = raport.data?.decisions ?? []
 
   const toate: DeFacut[] = [
     ...rosii.map((a) => ({ cheie: `a-${a.id}`, nivel: 'red' as const, titlu: a.title, detaliu: a.message })),
     ...deDecis.map((r) => ({
       cheie: `r-${r.id}`, nivel: 'yellow' as const, titlu: r.decision_needed || r.title,
-      detaliu: r.impact_ron_month ? `așteaptă răspunsul vostru · ${scurtRon(r.impact_ron_month)} lei/lună` : 'așteaptă răspunsul vostru',
+      detaliu: r.impact_ron_month
+        ? `așteaptă răspunsul vostru · ${scurtRon(r.impact_ron_month)} lei/lună`
+        : 'așteaptă răspunsul vostru',
     })),
     ...intrebari.map((i) => ({
       cheie: `i-${i.id}`, nivel: 'yellow' as const, titlu: i.question,
-      detaliu: i.impact_ron ? `așteaptă răspunsul vostru · ${scurtRon(i.impact_ron)} lei` : 'așteaptă răspunsul vostru',
+      detaliu: i.impact_ron
+        ? `așteaptă răspunsul vostru · ${scurtRon(i.impact_ron)} lei`
+        : 'așteaptă răspunsul vostru',
     })),
   ]
 
@@ -294,7 +287,7 @@ export function AcasaPage() {
         {new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}
       </p>
 
-      {metrici.isLoading || tinte.isLoading ? (
+      {seIncarca ? (
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-32 rounded-[14px] border border-[var(--linie)] bg-[var(--card)]" />

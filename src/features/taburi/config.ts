@@ -62,4 +62,30 @@ export const METRICI_FOLOSITE = [
   'revenue_net', 'cash_balance', 'cash_on_hand', 'advances_balance',
   'overdue_payables', 'food_cost_real', 'runway_days', 'orders', 'avg_check',
   'delivery_share', 'house_comps', 'purchases_to_sales',
+  // indicatorii de pe Acasă
+  'cash_runway_weeks', 'cash_runway_days',
+  'ebitda_mtd', 'ebitda_mtd_pct',
+  'prime_cost_pct', 'prime_cost_basis',
+  'revenue_yoy_pct', 'guests_yoy_pct', 'revenue_4w_trend_pct',
+  'overdue_30plus', 'debt_due_30d',
+  'revenue_per_labour_hour',
 ]
+
+// Numele indicatorilor, pentru pagina de istoric.
+export const NUME_INDICATOR: Record<string, { nume: string; unit: 'RON' | 'pct' | 'weeks' }> = {
+  cash_runway_weeks: { nume: 'Cash runway', unit: 'weeks' },
+  cash_runway_days: { nume: 'Cash runway (zile)', unit: 'RON' },
+  ebitda_mtd: { nume: 'EBITDA de la început de lună', unit: 'RON' },
+  ebitda_mtd_pct: { nume: 'EBITDA, % din vânzări', unit: 'pct' },
+  prime_cost_pct: { nume: 'Prime cost', unit: 'pct' },
+  revenue_yoy_pct: { nume: 'Vânzări față de anul trecut', unit: 'pct' },
+  guests_yoy_pct: { nume: 'Clienți față de anul trecut', unit: 'pct' },
+  revenue_4w_trend_pct: { nume: 'Trend vânzări, 4 săptămâni', unit: 'pct' },
+  overdue_30plus: { nume: 'Restanțe peste 30 de zile', unit: 'RON' },
+  debt_due_30d: { nume: 'Scadente în 30 de zile', unit: 'RON' },
+  revenue_per_labour_hour: { nume: 'Vânzări pe oră lucrată', unit: 'RON' },
+  revenue_net: { nume: 'Vânzări nete', unit: 'RON' },
+  food_cost_real: { nume: 'Food cost real', unit: 'pct' },
+  cash_balance: { nume: 'Bani în conturi', unit: 'RON' },
+  overdue_payables: { nume: 'Furnizori restanți', unit: 'RON' },
+}

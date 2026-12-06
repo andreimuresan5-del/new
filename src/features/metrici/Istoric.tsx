@@ -11,8 +11,9 @@ import { serie, type Metrica } from './api'
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-function scurt(v: number, unit: 'RON' | 'pct'): string {
+function scurt(v: number, unit: 'RON' | 'pct' | 'weeks'): string {
   if (unit === 'pct') return `${nr1.format(v).replace(',0', '')}%`
+  if (unit === 'weeks') return `${nr1.format(v).replace(',0', '')} săpt.`
   const a = Math.abs(v)
   if (a >= 100_000) return `${nr0.format(Math.round(v / 1000))}k`
   if (a >= 1000) return `${nr1.format(v / 1000).replace(',0', '')}k`
@@ -38,7 +39,7 @@ export function Istoric({
   nume: string
   de_la: string
   pana_la: string
-  unit?: 'RON' | 'pct'
+  unit?: 'RON' | 'pct' | 'weeks'
   // `zero`: bara arată cât s-a vândut în ziua aia — trebuie să plece de jos.
   // `minim`: un sold care stă în jurul a 400k; de la zero n-ai vedea nimic.
   baza?: 'zero' | 'minim'
@@ -50,7 +51,7 @@ export function Istoric({
     return (
       <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-4 py-5">
         <p className="text-sm text-[var(--text-2)]">
-          {nume}: prea puține zile ca să aibă sens un grafic
+          {nume}: prea puține măsurători ca să aibă sens un grafic
           {zile.length === 1 ? ' (una singură)' : ''}.
         </p>
       </div>
@@ -78,7 +79,7 @@ export function Istoric({
           </p>
         ) : (
           <p className="text-xs text-[var(--text-3)]">
-            {zile.length} de zile · treci peste o zi ca să vezi cifra ei
+            {zile.length} {zile.length === 1 ? 'măsurătoare' : 'măsurători'} · treci peste una ca să-i vezi cifra
           </p>
         )}
       </div>

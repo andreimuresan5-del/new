@@ -244,6 +244,38 @@ decât sufixul. Dacă totuși pui sufix în cheie, tabloul recunoaște `_dr`,
 Pe prima pagină apar **maxim 6 indicatori**, în ordinea în care îi trimiți. Pune
 primele cifrele care contează dimineața, nu tot ce ai calculat.
 
+### Indicatorii de pe Acasă
+
+Prima pagină a tabloului e făcută din acești indicatori, citiți din
+`cfo_metrics`. Sunt săptămânali: pune-i pe **duminică**. Ce lipsește apare ca
+„fără date încă", nu ca zero.
+
+| cheie | unitate | locație | ce face |
+|-------|---------|---------|---------|
+| `cash_runway_weeks` | `weeks` | grup | caseta 1. Roșu sub 2, galben sub 4. Dacă trimiți `cash_runway_days` (`days`), se împarte la 7 |
+| `ebitda_mtd` | RON | 1, 2 și grup | caseta 2, cifra mare. Roșu dacă e negativ |
+| `ebitda_mtd_pct` | pct | 1, 2 și grup | sub cifră: „% din vânzări" |
+| `prime_cost_pct` | pct | 1, 2 și grup | caseta 3. Verde ≤ 65, galben 65–70, roșu > 70 |
+| `prime_cost_basis` | count | grup | 0 = calculat pe food cost teoretic; caseta o scrie |
+| `revenue_yoy_pct` | pct | grup și locații | caseta 4 |
+| `guests_yoy_pct` | pct | grup | sub ea |
+| `revenue_4w_trend_pct` | pct | locații | ține locul lui `revenue_yoy_pct` unde nu există an trecut (Drunken Rat), cu eticheta „trend 4 săpt." |
+| `overdue_30plus` | RON | grup | caseta 5, comparată cu banii din conturi |
+| `debt_due_30d` | RON | grup | la fel |
+| `revenue_per_labour_hour` | RON | locații | caseta 6 |
+
+**`weeks` e unitate validă** de acum — nu mai e respinsă.
+
+**Atenție la ce se adună și ce nu.** Pe grup, aplicația adună leii și bucățile,
+dar MEDIAZĂ procentele, zilele, săptămânile și ratele (`revenue_per_labour_hour`,
+`avg_check`). 110 lei/oră la Astur și 150 la Drunken Rat nu fac 260 pe firmă.
+Dacă trimiți tu rândul pe grup, el bate calculul nostru — deci trimite-l corect.
+
+**Țintele `labour_cost_total` și `rent_monthly`** (RON/lună, pe locație) se pun
+din aplicație, la Mai mult → Ținte, și ajung la tine în `current_targets`. Fără
+`labour_cost_total`, casetele de EBITDA și prime cost scriu „fără costul real
+al personalului".
+
 ### Dacă payload-ul e greșit
 
 Răspunsul e 400 și îți spune pe ce câmp, nu doar că a picat:
