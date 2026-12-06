@@ -75,6 +75,8 @@ function Caseta({
 }: {
   titlu: string; to?: string; banda?: string; children: React.ReactNode; subsol?: React.ReactNode
 }) {
+  // Coloană flexibilă, cu nota de subsol împinsă jos: pe un rând, toate
+  // casetele au aceeași înălțime, iar notele se aliniază între ele.
   const continut = (
     <>
       <p className="flex items-baseline justify-between gap-3 text-[13px] text-[var(--text-2)]">
@@ -82,15 +84,16 @@ function Caseta({
         {to && <span className="shrink-0 text-xs text-[var(--text-3)]">deschide ›</span>}
       </p>
       {children}
-      {subsol && <p className="mt-2.5 text-xs text-[var(--text-3)]">{subsol}</p>}
+      {subsol && <p className="mt-auto pt-2.5 text-xs text-[var(--text-3)]">{subsol}</p>}
     </>
   )
+  const clase = 'flex h-full w-full flex-col px-4 py-4 pl-5'
   return (
-    <li className="relative overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)] transition-colors hover:border-[var(--linie-tare)]">
+    <li className="relative flex overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)] transition-colors hover:border-[var(--linie-tare)]">
       {banda && (
         <span aria-hidden className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r" style={{ background: banda }} />
       )}
-      {to ? <Link to={to} className="block px-4 py-4 pl-5">{continut}</Link> : <div className="px-4 py-4 pl-5">{continut}</div>}
+      {to ? <Link to={to} className={clase}>{continut}</Link> : <div className={clase}>{continut}</div>}
     </li>
   )
 }
@@ -191,7 +194,7 @@ export function BanciNivel1() {
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
       <Cap titlu="Bănci" fir={[{ nume: 'Bănci' }]} />
 
-      <ul className="mt-5 grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Caseta
           titlu="Bănci"
           to="/banca/conturi"
@@ -321,7 +324,7 @@ export function BanciNivel2Conturi() {
         </p>
       )}
 
-      <ul className="mt-5 grid items-start gap-3 sm:grid-cols-2">
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2">
         {[...BANCI, ...altiCreditori(d)].map((nume) => {
           const b = despreBanca(nume, d)
           const pericol = b.credite.some((c) => rataEInPericol(c, d.fonduriProprii))
@@ -412,7 +415,7 @@ export function BanciNivel2Registre({ registru }: { registru: 'casa' | 'avansuri
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
       <Cap titlu={titlu} fir={[{ nume: 'Bănci', to: '/banca' }, { nume: titlu }]} inapoi="/banca" />
 
-      <ul className="mt-5 grid items-start gap-3 sm:grid-cols-2">
+      <ul className="mt-5 grid gap-3 sm:grid-cols-2">
         {[1, 2].map((l, i) => (
           <Caseta
             key={l}

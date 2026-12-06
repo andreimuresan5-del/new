@@ -102,7 +102,7 @@ function Caseta({ c, deschis, comuta }: { c: CasetaT; deschis: boolean; comuta: 
   return (
     <li
       id={`caseta-${c.id}`}
-      className={`relative scroll-mt-24 overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
+      className={`relative flex scroll-mt-24 flex-col overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
         areDetalii ? 'border-[var(--linie)] hover:border-[var(--linie-tare)]' : 'border-[var(--linie)]'
       }`}
     >
@@ -117,12 +117,12 @@ function Caseta({ c, deschis, comuta }: { c: CasetaT; deschis: boolean; comuta: 
           type="button"
           onClick={comuta}
           aria-expanded={deschis}
-          className="block w-full px-4 py-4 pl-5 text-left"
+          className="block w-full flex-1 px-4 py-4 pl-5 text-left"
         >
           {continut}
         </button>
       ) : (
-        <div className="px-4 py-4 pl-5">{continut}</div>
+        <div className="flex-1 px-4 py-4 pl-5">{continut}</div>
       )}
 
       {deschis && areDetalii && (
@@ -150,8 +150,10 @@ export function Casete({
 
   return (
     <div>
-      {/* items-start: o casetă deschisă nu trebuie să întindă vecinele ei. */}
-      <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Închise, casetele au aceeași înălțime pe rând. Când una e deschisă,
+          trecem pe items-start: altfel o casetă cu tabel ar întinde vecinele
+          ei goale pe toată înălțimea lui. */}
+      <ul className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ${deschisId ? 'items-start' : ''}`}>
         {vizibile.map((c) => (
           <Caseta
             key={c.id} c={c}

@@ -70,7 +70,7 @@ export function Caseta({ c }: { c: CasetaFixa }) {
   )
 
   return (
-    <li className="relative overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)] transition-colors hover:border-[var(--linie-tare)]">
+    <li className="relative flex overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)] transition-colors hover:border-[var(--linie-tare)]">
       {c.banda && (
         <span
           aria-hidden
@@ -79,15 +79,15 @@ export function Caseta({ c }: { c: CasetaFixa }) {
         />
       )}
       {c.to
-        ? <Link to={c.to} className="block px-4 py-4 pl-5">{continut}</Link>
-        : <div className="px-4 py-4 pl-5">{continut}</div>}
+        ? <Link to={c.to} className="block w-full px-4 py-4 pl-5">{continut}</Link>
+        : <div className="w-full px-4 py-4 pl-5">{continut}</div>}
     </li>
   )
 }
 
 export function CaseteFixe({ casete }: { casete: CasetaFixa[] }) {
   return (
-    <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {casete.map((c) => <Caseta key={c.cheie} c={c} />)}
     </ul>
   )
