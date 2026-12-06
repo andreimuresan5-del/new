@@ -69,6 +69,8 @@ export const METRICI_FOLOSITE = [
   'revenue_yoy_pct', 'guests_yoy_pct', 'revenue_4w_trend_pct',
   'overdue_30plus', 'debt_due_30d',
   'revenue_per_labour_hour',
+  // fondurile proprii și linia, raportate de agent
+  'own_funds', 'credit_line_drawn', 'cash_runway_line_weeks',
 ]
 
 // Numele indicatorilor, pentru pagina de istoric.
@@ -84,6 +86,9 @@ export const NUME_INDICATOR: Record<string, { nume: string; unit: 'RON' | 'pct' 
   overdue_30plus: { nume: 'Restanțe peste 30 de zile', unit: 'RON' },
   debt_due_30d: { nume: 'Scadente în 30 de zile', unit: 'RON' },
   revenue_per_labour_hour: { nume: 'Vânzări pe oră lucrată', unit: 'RON' },
+  own_funds: { nume: 'Fonduri proprii', unit: 'RON' },
+  credit_line_drawn: { nume: 'Tras din linia de credit', unit: 'RON' },
+  cash_runway_line_weeks: { nume: 'Cash runway cu linia de credit', unit: 'weeks' },
   revenue_net: { nume: 'Vânzări nete', unit: 'RON' },
   food_cost_real: { nume: 'Food cost real', unit: 'pct' },
   cash_balance: { nume: 'Bani în conturi', unit: 'RON' },

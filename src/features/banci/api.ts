@@ -186,3 +186,26 @@ export function useFonduriProprii() {
     seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading,
   }
 }
+
+
+// Cât de veche e suma trasă din linie.
+//
+// E o cifră scrisă de om, la o dată fixă. Dacă linia s-a mai tras între timp
+// și nimeni n-a actualizat-o, fondurile proprii ies greșit cu exact atât — iar
+// diferența n-are cum să se vadă singură. De aceea data se afișează mereu, și
+// peste o săptămână devine avertisment.
+export function vechimeaSumeiTrase(linie: Credit | undefined): {
+  zi: string | null; zile: number | null; veche: boolean
+} {
+  if (!linie?.balance_date || linie.balance == null) {
+    return { zi: null, zile: null, veche: false }
+  }
+  // Zile calendaristice, nu milisecunde: o dată de azi comparată cu ora curentă
+  // dădea „acum −1 zile", pentru că ora fixă de prânz era încă în viitor.
+  const azi = new Date()
+  const aziZi = Date.UTC(azi.getFullYear(), azi.getMonth(), azi.getDate())
+  const [an, luna, zi_] = linie.balance_date.split('-').map(Number)
+  const atunci = Date.UTC(an, luna - 1, zi_)
+  const zile = Math.max(0, Math.round((aziZi - atunci) / 86_400_000))
+  return { zi: linie.balance_date, zile, veche: zile > 7 }
+}

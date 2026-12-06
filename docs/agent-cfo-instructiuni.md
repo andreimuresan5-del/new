@@ -49,6 +49,16 @@ scrie în niciun fișier și nu-l trece prin chat.
 - `recent_decisions`, `current_targets` — deciziile lor și țintele în vigoare.
 - `bank_accounts` — conturile, cu `complete_through`: **ultima zi pentru care
   extrasul e sigur complet.** Nu raporta cifre bancare pentru zile de după ea.
+  Fiecare cont poartă și:
+  - `balance_type` — tipul soldului primit de la bancă. La ING e `XPCD`
+    („Expected balance") și **include linia de credit netrasă**.
+  - `own_funds` — banii PROPRII, adică soldul minus linia netrasă. Asta se
+    compară cu facturile, nu `current_balance`.
+  - `credit_line_limit`, `credit_line_drawn` — limita și cât e tras.
+  - `credit_line_drawn_at` — data sumei trase. **E scrisă de om, nu citită din
+    extras.** Dacă e veche, `own_funds` e vechi cu exact atât; spune asta în
+    raport când depășește o săptămână.
+- `own_funds_total` — suma fondurilor proprii, gata calculată.
 - `known_payees` — beneficiari cu istoric mai vechi de 60 de zile. Un nume care
   NU e aici e o plată către cineva nou — motiv de verificat, nu de panică.
 
@@ -266,10 +276,28 @@ Prima pagină a tabloului e făcută din acești indicatori, citiți din
 
 **`weeks` e unitate validă** de acum — nu mai e respinsă.
 
-**Atenție la ce se adună și ce nu.** Pe grup, aplicația adună leii și bucățile,
-dar MEDIAZĂ procentele, zilele, săptămânile și ratele (`revenue_per_labour_hour`,
-`avg_check`). 110 lei/oră la Astur și 150 la Drunken Rat nu fac 260 pe firmă.
-Dacă trimiți tu rândul pe grup, el bate calculul nostru — deci trimite-l corect.
+**Cum compune aplicația cifra pe grup când nu trimiți rândul pe grup.**
+Rândul tău pe grup are mereu prioritate; ce urmează e doar plasa de siguranță.
+
+| fel | cum |
+|-----|-----|
+| lei, bucăți | se adună |
+| procente (prime cost, food cost, delivery share, cumpărări/vânzări, EBITDA %, yoy, marjă) | **medie ponderată cu vânzările** locației |
+| `guests_yoy_pct` | ponderat cu `covers` |
+| `avg_check` | Σ vânzări / Σ comenzi |
+| `revenue_per_labour_hour` | Σ vânzări / Σ ore, orele deduse din rata fiecărei locații |
+| săptămâni și zile de acoperire (`cash_runway_*`, `runway_days`, `stock_days`) | **nu se compun din locații** — doar ce trimiți tu pe grup |
+
+Media simplă e greșită și diferența nu e mică: Astur cu 6k și prime cost 72%,
+Drunken Rat cu 12k și 60% dau **64%** ponderat, nu 66%. **Dacă lipsește
+ponderea** (vânzările unei locații, orele, comenzile), aplicația scrie „fără
+date încă" — nu aproximează.
+
+Mai devreme, „vânzări pe oră lucrată" arăta 260 lei/oră, adică 110 de la Astur
+plus 150 de la Drunken Rat adunate. De-aceea regula e scrisă aici.
+
+**Metrici noi acceptați:** `own_funds` și `credit_line_drawn` (RON),
+`cash_runway_line_weeks` (`weeks`).
 
 **Țintele `labour_cost_total` și `rent_monthly`** (RON/lună, pe locație) se pun
 din aplicație, la Mai mult → Ținte, și ajung la tine în `current_targets`. Fără

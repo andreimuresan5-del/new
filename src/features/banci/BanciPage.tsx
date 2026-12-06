@@ -22,7 +22,7 @@ import { ultima, useMetrici } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
 import {
   BANCI, CULOARE_STARE, linieDeCredit, NUME_FEL, rataEInPericol, soldPropriu,
-  stareaLegaturii, useCredite, useFonduriProprii, type Credit,
+  stareaLegaturii, useCredite, useFonduriProprii, vechimeaSumeiTrase, type Credit,
 } from './api'
 
 const nr2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -189,6 +189,7 @@ export function BanciNivel1() {
   const nelegate = BANCI.filter((b) => despreBanca(b, d).stare === 'nelegat')
   const liniaING = (d.credite.data ?? []).find((c) => c.bank === 'ING' && c.kind === 'linie_credit')
   const liniaIncompleta = !liniaING?.linked && liniaING?.balance == null
+  const vechime = vechimeaSumeiTrase(liniaING)
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
@@ -238,11 +239,23 @@ export function BanciNivel1() {
         </p>
       )}
       {!liniaIncompleta && d.deConfirmat && (
-        <p className="mt-4 max-w-2xl text-xs text-[var(--text-3)]">
-          Soldul ING de confirmat: poate include linia de credit. Banca trimite un singur sold
-          („Expected balance"), din care scădem linia netrasă — e o deducție, nu o cifră primită
-          separat.
-        </p>
+        <>
+          <p className="mt-4 max-w-2xl text-xs text-[var(--text-3)]">
+            Soldul ING de confirmat: poate include linia de credit. Banca trimite un singur sold
+            („Expected balance"), din care scădem linia netrasă — e o deducție, nu o cifră primită
+            separat.
+          </p>
+          <p className={`mt-2 max-w-2xl text-xs ${vechime.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
+            Suma trasă din linie ({scurtRon(liniaING?.balance ?? 0)} lei) e scrisă de mână, la{' '}
+            {vechime.zi ? vechime.zi.split('-').reverse().join('.') : '—'}
+            {vechime.zile != null && (vechime.zile === 0
+              ? ' · azi'
+              : ` · acum ${vechime.zile} ${vechime.zile === 1 ? 'zi' : 'zile'}`)}.
+            {vechime.veche && ' Dacă linia s-a mai tras între timp, fondurile proprii sunt greșite cu exact atât.'}
+            {' '}<Link to="/tinte" className="underline">Actualizeaz-o</Link>, sau importă extrasul
+            contului {liniaING?.account_ref ?? 'liniei'} și se citește singură.
+          </p>
+        </>
       )}
       <p className="mt-2 max-w-2xl text-xs text-[var(--text-3)]">
         Avansurile nu se adună la Cash: sunt bani ieșiți din casă pentru care încă nu există document.

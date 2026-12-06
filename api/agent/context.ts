@@ -57,8 +57,17 @@ export default async function handler(req: Req, res: Res) {
       .gte('created_at', since).order('created_at', { ascending: false }),
     db.from('cfo_targets').select('*').lte('period_start', today).gte('period_end', today),
     db.from('bank_accounts')
-      .select('id, institution_id, name, iban, currency, account_type, current_balance, include_in_total, is_manual, updated_at'),
+      .select('id, institution_id, name, iban, currency, account_type, current_balance, balance_type, include_in_total, is_manual, updated_at'),
   ])
+
+  // Liniile de credit. ING trimite un singur sold („Expected balance") care
+  // INCLUDE linia netrasă: fără ele, 405k de credit neatins ar arăta ca bani ai
+  // firmei. Agentul primește cifrele gata scăzute, ca să nu le calculeze singur
+  // și să nu le calculeze altfel decât aplicația.
+  const { data: liniiCredit } = await db
+    .from('cfo_credits')
+    .select('bank, limit_amount, balance, balance_date')
+    .eq('kind', 'linie_credit')
 
   // Până când sunt sigur complete tranzacțiile fiecărui cont. Agentul are nevoie
   // de asta ca să știe dacă o zi liniștită a fost chiar liniștită.
@@ -66,8 +75,34 @@ export default async function handler(req: Req, res: Res) {
     .from('bank_institutions').select('id, name, status, last_synced_at')
   const bancaDupaId = new Map((institutii ?? []).map((b) => [b.id, b]))
 
+  // Linia se scade o singură dată pe bancă, din contul cu soldul cel mai mare:
+  // la ING, linia e legată de contul curent, iar cel de POS stă pe zero. Când
+  // importăm extrasul contului liniei (999919527325), suma trasă se va citi
+  // direct și toată estimarea asta dispare.
+  const contulPrincipal = new Map<string, string>()
+  for (const c of conturi.data ?? []) {
+    const actual = contulPrincipal.get(c.institution_id)
+    const sold = Number(c.current_balance ?? 0)
+    const soldActual = actual
+      ? Number((conturi.data ?? []).find((x) => x.id === actual)?.current_balance ?? 0)
+      : -Infinity
+    if (!actual || sold > soldActual) contulPrincipal.set(c.institution_id, c.id)
+  }
+
+  let own_funds_total = 0
+
   const bank_accounts = (conturi.data ?? []).map((c) => {
     const b = bancaDupaId.get(c.institution_id)
+    const linie = (liniiCredit ?? []).find(
+      (l) => b?.name && l.bank && b.name.toUpperCase().includes(String(l.bank).toUpperCase()),
+    )
+    const limita = linie?.limit_amount == null ? null : Number(linie.limit_amount)
+    const trasa = linie?.balance == null ? null : Number(linie.balance)
+    const netrasa = limita != null && trasa != null ? limita - trasa : 0
+    const eCelPrincipal = contulPrincipal.get(c.institution_id) === c.id
+    const own = Number(c.current_balance ?? 0) - (eCelPrincipal ? netrasa : 0)
+    if (c.include_in_total) own_funds_total += own
+
     return {
       bank: b?.name ?? null,
       name: c.name,
@@ -75,6 +110,16 @@ export default async function handler(req: Req, res: Res) {
       currency: c.currency,
       account_type: c.account_type,
       current_balance: c.current_balance,
+      // Tipul soldului primit de la bancă. XPCD la ING = „Expected balance",
+      // care include linia de credit netrasă.
+      balance_type: c.balance_type ?? null,
+      // Banii PROPRII: soldul minus linia netrasă. Asta se compară cu facturile.
+      own_funds: own,
+      credit_line_limit: limita,
+      credit_line_drawn: trasa,
+      // Când a fost scrisă suma trasă. E introdusă de om, nu citită din extras:
+      // dacă e veche, `own_funds` e vechi la fel.
+      credit_line_drawn_at: linie?.balance_date ?? null,
       include_in_total: c.include_in_total,
       is_manual: c.is_manual,
       updated_at: c.updated_at,
@@ -129,6 +174,8 @@ export default async function handler(req: Req, res: Res) {
     recent_decisions: decisions.data ?? [],
     current_targets: targets.data ?? [],
     bank_accounts,
+    // Suma fondurilor proprii, ca agentul să n-o calculeze singur și altfel.
+    own_funds_total,
     known_payees,
   })
 }

@@ -91,13 +91,66 @@ export function cuAni(zi: string, n: number): string {
 
 export function inceputDeLuna(zi: string): string { return `${zi.slice(0, 7)}-01` }
 
-// Indicatori care sunt RATE, nu cantități: nu se adună pe grup, se mediază.
-// Unitatea nu e de ajuns ca să-i recunoști — „vânzări pe oră lucrată" are
-// unitatea RON, dar 110 lei/oră la Astur și 150 la Drunken Rat nu fac 260
-// lei/oră pe firmă. Prima dată caseta chiar scria 260.
-const RATE = new Set([
-  'revenue_per_labour_hour', 'avg_check', 'labour_cost_per_hour',
-])
+// Cum se calculează valoarea pe GRUP când agentul n-a trimis rândul pe grup.
+//
+// Leii și bucățile se adună. Procentele și ratele NU se mediază simplu: dacă
+// Astur face 6k cu un prime cost de 72% și Drunken Rat face 12k cu 60%, media
+// simplă dă 66%, dar adevărul e 64% — locația mare trage mai tare. Diferența
+// pare mică; pe o decizie de preț nu e.
+//
+// Iar unde ponderea lipsește, NU se inventează o medie: se întoarce null, iar
+// caseta scrie „fără date încă". O cifră aproximativă într-un tablou de decizie
+// e mai periculoasă decât o casetă goală.
+type Agregare =
+  | { fel: 'suma' }
+  | { fel: 'pondere'; cu: string }
+  | { fel: 'raport'; sus: string; jos: string }
+  | { fel: 'pe_ore' }
+  | { fel: 'doar_grup' }
+
+const AGREGARE: Record<string, Agregare> = {
+  // ponderate cu vânzările locației
+  prime_cost_pct: { fel: 'pondere', cu: 'revenue_net' },
+  food_cost_real: { fel: 'pondere', cu: 'revenue_net' },
+  food_cost_theoretic: { fel: 'pondere', cu: 'revenue_net' },
+  house_comps_pct: { fel: 'pondere', cu: 'revenue_net' },
+  purchases_to_sales: { fel: 'pondere', cu: 'revenue_net' },
+  delivery_share: { fel: 'pondere', cu: 'revenue_net' },
+  ebitda_mtd_pct: { fel: 'pondere', cu: 'revenue_net' },
+  revenue_yoy_pct: { fel: 'pondere', cu: 'revenue_net' },
+  revenue_4w_trend_pct: { fel: 'pondere', cu: 'revenue_net' },
+  labour_cost_pct: { fel: 'pondere', cu: 'revenue_net' },
+  consumables_pct: { fel: 'pondere', cu: 'revenue_net' },
+  margin: { fel: 'pondere', cu: 'revenue_net' },
+  guests_yoy_pct: { fel: 'pondere', cu: 'covers' },
+
+  // rapoarte: suma de sus împărțită la suma de jos
+  avg_check: { fel: 'raport', sus: 'revenue_net', jos: 'orders' },
+
+  // vânzări pe oră lucrată: Σ vânzări / Σ ore, cu orele deduse din rata fiecărei
+  // locații. Media simplă dădea 260 lei/oră din 110 și 150.
+  revenue_per_labour_hour: { fel: 'pe_ore' },
+
+  // acoperirea cu bani e a firmei, nu a unei locații: nu se compune din bucăți
+  cash_runway_weeks: { fel: 'doar_grup' },
+  cash_runway_line_weeks: { fel: 'doar_grup' },
+  cash_runway_days: { fel: 'doar_grup' },
+  runway_days: { fel: 'doar_grup' },
+  stock_days: { fel: 'doar_grup' },
+}
+
+function agregarea(metric: string, unit: Metrica['unit']): Agregare {
+  const scrisa = AGREGARE[metric]
+  if (scrisa) return scrisa
+  // Leii și bucățile se adună; orice altă unitate fără regulă scrisă rămâne a
+  // agentului — mai bine lipsește decât să fie compusă greșit.
+  return unit === 'RON' || unit === 'count' ? { fel: 'suma' } : { fel: 'doar_grup' }
+}
+
+// Valorile unui metric pe locații, într-o zi.
+function peLocatiiInZi(randuri: Metrica[], metric: string, zi: string): Metrica[] {
+  return randuri.filter((m) => m.day === zi && m.metric === metric && m.location_id != null)
+}
 
 function potrivit(m: Metrica, metric: string, locatie: number | null | 'oricare'): boolean {
   if (m.metric !== metric) return false
@@ -111,17 +164,57 @@ export function valoareaZilei(
   randuri: Metrica[], metric: string, zi: string, locatie: number | null | 'grup',
 ): number | null {
   if (locatie === 'grup') {
+    // Rândul trimis de agent pe grup bate orice calcul al nostru: el știe ce a
+    // măsurat, noi doar recompunem când lipsește.
     const peGrup = randuri.find((m) => m.day === zi && m.metric === metric && m.location_id === null)
     if (peGrup) return peGrup.value
-    const peLocatii = randuri.filter((m) => m.day === zi && m.metric === metric && m.location_id != null)
+
+    // Rapoartele se calculează din componentele lor, chiar dacă metricul în
+    // sine n-are rânduri pe locații: bonul mediu pe grup e Σ vânzări / Σ
+    // comenzi, indiferent dacă agentul a trimis sau nu bonul mediu per locație.
+    const scrisa = AGREGARE[metric]
+    if (scrisa?.fel === 'raport') {
+      const sus = peLocatiiInZi(randuri, scrisa.sus, zi)
+      const jos = peLocatiiInZi(randuri, scrisa.jos, zi)
+      if (sus.length === 0 || jos.length === 0) return null
+      const totalJos = jos.reduce((s, m) => s + m.value, 0)
+      return totalJos === 0 ? null : sus.reduce((s, m) => s + m.value, 0) / totalJos
+    }
+
+    const peLocatii = peLocatiiInZi(randuri, metric, zi)
     if (peLocatii.length === 0) return null
-    // Leii și bucățile se adună. Procentele, zilele, săptămânile și ratele NU:
-    // food cost 36% la Astur și 28% la Drunken Rat nu fac 64% pe grup. Fără
-    // media asta, caseta arăta un food cost de 63,5% și părea o catastrofă.
-    const u = peLocatii[0].unit
-    const seMediaza = u === 'pct' || u === 'days' || u === 'weeks' || RATE.has(metric)
-    const total = peLocatii.reduce((s, m) => s + m.value, 0)
-    return seMediaza ? total / peLocatii.length : total
+
+    const cum = agregarea(metric, peLocatii[0].unit)
+
+    if (cum.fel === 'doar_grup') return null
+    if (cum.fel === 'suma') return peLocatii.reduce((s, m) => s + m.value, 0)
+
+    if (cum.fel === 'pondere') {
+      let sus = 0
+      let jos = 0
+      for (const m of peLocatii) {
+        const greutate = peLocatiiInZi(randuri, cum.cu, zi)
+          .find((x) => x.location_id === m.location_id)?.value
+        // Fără ponderea unei locații nu există medie corectă. Nu o aproximăm.
+        if (greutate == null) return null
+        sus += m.value * greutate
+        jos += greutate
+      }
+      return jos === 0 ? null : sus / jos
+    }
+
+    // Vânzări pe oră: orele fiecărei locații se deduc din vânzările ei
+    // împărțite la rata ei, iar grupul e suma vânzărilor pe suma orelor.
+    let vanzari = 0
+    let ore = 0
+    for (const m of peLocatii) {
+      const v = peLocatiiInZi(randuri, 'revenue_net', zi)
+        .find((x) => x.location_id === m.location_id)?.value
+      if (v == null || m.value <= 0) return null
+      vanzari += v
+      ore += v / m.value
+    }
+    return ore === 0 ? null : vanzari / ore
   }
   const r = randuri.find((m) => m.day === zi && potrivit(m, metric, locatie))
   return r ? r.value : null

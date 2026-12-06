@@ -23,7 +23,16 @@ export function TabPage({
   subtaburi?: { cheie: TabCaseta; nume: string }[]
   gol?: React.ReactNode
 }) {
+  // Când se trece de la Vânzări la Stocuri, React refolosește aceeași
+  // componentă (e același tip, în același loc), deci `useState(tab)` păstra
+  // valoarea veche: pagina Stocuri arăta casetele de la Vânzări până la un
+  // refresh. Starea se potrivește înapoi la prop atunci când el se schimbă.
   const [subtab, setSubtab] = useState<TabCaseta>(tab)
+  const [tabAnterior, setTabAnterior] = useState<TabCaseta>(tab)
+  if (tab !== tabAnterior) {
+    setTabAnterior(tab)
+    setSubtab(tab)
+  }
   const { peTab, isLoading } = useCaseteDupaTab()
   const metrici = useMetrici(METRICI_FOLOSITE)
 
