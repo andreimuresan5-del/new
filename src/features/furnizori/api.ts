@@ -10,6 +10,8 @@ import { useMetrici, ultima, type Metrica } from '../metrici/api'
 
 export const METRICI_FURNIZORI = [
   'overdue_payables', 'overdue_30plus', 'overdue_60plus', 'debt_due_30d',
+  'purchases_month', 'dpo_real_days', 'dpo_contract_days', 'paid_early_avg',
+  'suppliers_red',
 ]
 
 // Fiecare casetă se ia din cel mai nou raport care o conține, nu dintr-un
@@ -188,6 +190,53 @@ export function serieRestante(randuri: Metrica[]): MasuratoareRestante[] {
   }))
 }
 
+// ---------- cumpărările pe lună ----------
+
+export interface LunaCumparari {
+  zi: string
+  astur: number | null
+  dr: number | null
+  total: number
+}
+
+// `purchases_month` se scrie în ultima zi a lunii, pe locații. Lunile se iau
+// din rândurile existente, nu dintr-un calendar: o lună fără facturi n-are
+// bară, nu una de zero.
+export function cumparariPeLuni(randuri: Metrica[], cate = 5): LunaCumparari[] {
+  const zile = [...new Set(randuri.filter((m) => m.metric === 'purchases_month').map((m) => m.day))].sort()
+  const ultimele = zile.slice(-cate)
+  return ultimele.map((zi) => {
+    const la = (l: number) => randuri.find(
+      (m) => m.metric === 'purchases_month' && m.day === zi && m.location_id === l,
+    )?.value ?? null
+    const astur = la(1)
+    const dr = la(2)
+    const peGrup = randuri.find(
+      (m) => m.metric === 'purchases_month' && m.day === zi && m.location_id == null,
+    )?.value
+    return { zi, astur, dr, total: peGrup ?? (astur ?? 0) + (dr ?? 0) }
+  })
+}
+
+// Cifrele mici de lângă secțiuni. Lipsă, nu se afișează nimic: sunt detalii
+// pe lângă o casetă care poartă deja cifra principală, nu goluri de umplut.
+export interface CifreTermene {
+  dpoReal: number | null
+  dpoContract: number | null
+  platitInainte: number | null
+  furnizoriRosii: number | null
+}
+
+export function cifreTermene(randuri: Metrica[]): CifreTermene {
+  const ia = (metric: string) => ultima(randuri, metric, 'grup')?.valoare ?? null
+  return {
+    dpoReal: ia('dpo_real_days'),
+    dpoContract: ia('dpo_contract_days'),
+    platitInainte: ia('paid_early_avg'),
+    furnizoriRosii: ia('suppliers_red'),
+  }
+}
+
 // ---------- totul la un loc ----------
 
 export function useFurnizori(azi: string) {
@@ -200,6 +249,13 @@ export function useFurnizori(azi: string) {
     const saptamani = planDinTabel(plan?.c.details_md, azi)
     return {
       cifra: ceaMaiNoua(toate, 'furnizori'),
+      harta: ceaMaiNoua(toate, 'furnizori-harta'),
+      termene: ceaMaiNoua(toate, 'furnizori-termene'),
+      cumparari: ceaMaiNoua(toate, 'furnizori-cumparari'),
+      cumparariAstur: ceaMaiNoua(toate, 'furnizori-cumparari-astur'),
+      cumparariDr: ceaMaiNoua(toate, 'furnizori-cumparari-dr'),
+      luni: cumparariPeLuni(metrici.data ?? []),
+      cifre: cifreTermene(metrici.data ?? []),
       top: ceaMaiNoua(toate, 'furnizori-top'),
       scadente: ceaMaiNoua(toate, 'furnizori-scadente'),
       plan,

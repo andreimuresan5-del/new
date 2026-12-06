@@ -26,7 +26,12 @@ export function RapoartePage() {
   const [fel, setFel] = useState<Fel>('daily')
   const { data, isLoading } = useReports()
 
-  const toate = data ?? []
+  // Un raport adhoc fără casete și fără text e doar transportul unor cifre —
+  // agentul de break-even trimitea unul în fiecare zi ca să poată scrie
+  // metricii. În listă n-are ce căuta: nu e nimic de citit în el.
+  const toate = (data ?? []).filter(
+    (r) => !(r.kind === 'adhoc' && (r.cards ?? []).length === 0 && !r.body_md?.trim()),
+  )
   const lista = fel === 'meniul-zilei'
     ? toate.filter(esteMeniulZilei)
     : toate.filter((r) => r.kind === fel && !esteMeniulZilei(r))

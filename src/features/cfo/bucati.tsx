@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Markdown } from './Markdown'
 import { valoare } from './Casete'
 import type { Caseta as CasetaT, Severity, Unitate } from './api'
+import { LOCATII } from './api'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
@@ -116,7 +117,14 @@ export function CasetaMica({ c, peGrup }: { c: CasetaT; peGrup: boolean }) {
   const areDetalii = !!c.details_md?.trim()
   const continut = (
     <>
-      <span className="block text-[13px] text-[var(--text-2)]">{c.title}</span>
+      <span className="block text-[13px] text-[var(--text-2)]">
+        {c.title}
+        {/* Trei casete „Cumpărări pe furnizor" una lângă alta nu spun care e
+            care. Locația se adaugă doar dacă titlul n-o numește deja. */}
+        {c.location_id != null && LOCATII[c.location_id]
+          && !c.title.toLowerCase().includes(LOCATII[c.location_id].toLowerCase())
+          ? ` · ${LOCATII[c.location_id]}` : ''}
+      </span>
       <span className="cifre mt-1.5 block text-[26px] font-bold leading-none tracking-tight">
         {valoare(c.value, c.unit)}
       </span>

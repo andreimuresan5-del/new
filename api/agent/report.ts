@@ -79,6 +79,9 @@ const Payload = z.object({
     errors: z.array(z.string()).default([]),
     data_gaps: z.array(z.string()).default([]),
   }),
+  // Opțional: agentul de break-even rulează zilnic și trimite doar metrici.
+  // Până acum trebuia să inventeze un raport gol ca să le poată scrie, iar
+  // rapoartele alea goale umpleau lista din Rapoarte.
   report: z.object({
     // 80, nu 160: titlul se citește pe telefon, pe un rând, înaintea oricărei
     // cifre. Dacă nu încape într-un mesaj, nu e o concluzie.
@@ -126,7 +129,8 @@ const Payload = z.object({
           })
         }
       })
-    }),
+    })
+    .optional(),
   metrics: z.array(z.object({
     day: date,
     location_id: z.number().int().nullable().default(null),
@@ -196,12 +200,14 @@ export default async function handler(req: Req, res: Res) {
   // renunța. Ce s-a tăiat se scrie în răspuns, ca să nu dispară în tăcere.
   const LIMITE = { cards: 60, decisions: 10, recommendations: 10 } as const
   const taiate = {
-    cards: Math.max(p.report.cards.length - LIMITE.cards, 0),
-    decisions: Math.max(p.report.decisions.length - LIMITE.decisions, 0),
+    cards: Math.max((p.report?.cards.length ?? 0) - LIMITE.cards, 0),
+    decisions: Math.max((p.report?.decisions.length ?? 0) - LIMITE.decisions, 0),
     recommendations: Math.max(p.recommendations.length - LIMITE.recommendations, 0),
   }
-  p.report.cards = p.report.cards.slice(0, LIMITE.cards)
-  p.report.decisions = p.report.decisions.slice(0, LIMITE.decisions)
+  if (p.report) {
+    p.report.cards = p.report.cards.slice(0, LIMITE.cards)
+    p.report.decisions = p.report.decisions.slice(0, LIMITE.decisions)
+  }
   p.recommendations = p.recommendations.slice(0, LIMITE.recommendations)
 
   // 1. Rularea (audit), inclusiv ce n-a putut citi
@@ -219,15 +225,19 @@ export default async function handler(req: Req, res: Res) {
   if (runErr) { res.status(500).json({ error: runErr.message }); return }
   const run_id = run.id as string
 
-  // 2. Raportul — unul singur pe tip și perioadă; rularea nouă îl înlocuiește
-  const { error: repErr } = await db.from('cfo_reports').upsert({
-    run_id,
-    kind: p.run.kind,
-    period_start: p.run.period_start,
-    period_end: p.run.period_end,
-    ...p.report,
-  }, { onConflict: 'kind,period_start,period_end' })
-  if (repErr) { res.status(500).json({ error: repErr.message }); return }
+  // 2. Raportul — unul singur pe tip și perioadă; rularea nouă îl înlocuiește.
+  // Fără `report`, rularea scrie doar metricii: nu mai e nevoie de un raport
+  // gol ca să se poată trimite o cifră.
+  if (p.report) {
+    const { error: repErr } = await db.from('cfo_reports').upsert({
+      run_id,
+      kind: p.run.kind,
+      period_start: p.run.period_start,
+      period_end: p.run.period_end,
+      ...p.report,
+    }, { onConflict: 'kind,period_start,period_end' })
+    if (repErr) { res.status(500).json({ error: repErr.message }); return }
+  }
 
   // 3. Indicatori
   //
@@ -317,9 +327,9 @@ export default async function handler(req: Req, res: Res) {
     ok: true,
     run_id,
     saved: {
-      report: 1,
-      cards: p.report.cards.length,
-      decisions: p.report.decisions.length,
+      report: p.report ? 1 : 0,
+      cards: p.report?.cards.length ?? 0,
+      decisions: p.report?.decisions.length ?? 0,
       metrics: metriciScrise,
       metrics_rejected: metriciRespinse,
       treasury_entries: trezorerieScrise,

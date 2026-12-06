@@ -347,11 +347,27 @@ Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
 | loc | de unde |
 |-----|---------|
 | cifra mare | caseta `furnizori` |
-| bara pe vechime | metricii `overdue_payables`, `overdue_30plus`, `overdue_60plus` |
+| Harta furnizorilor | caseta `furnizori-harta` — întinsă, cu tabelele 🔴/🟡/🟢 deschise |
+| Termene de plată | caseta `furnizori-termene`, întinsă la fel |
+| Cumpărări | caseta `furnizori-cumparari` (+ `-astur`, `-dr`) și graficul din `purchases_month` |
+| Vechime | metricii `overdue_payables`, `overdue_30plus`, `overdue_60plus` |
 | Cine | caseta `furnizori-top` |
 | Când | caseta `furnizori-scadente` |
 | Plan de plată | caseta `furnizori-plan` |
 | istoricul | `overdue_payables` și `overdue_30plus` |
+
+`furnizori-harta` și `furnizori-termene` se afișează cu tabelele deschise, nu
+ascunse sub „detalii": acolo tabelele SUNT conținutul, nu explicația unei cifre.
+
+**Graficul de cumpărări** citește `purchases_month` pe `location_id` 1 și 2,
+scris în ultima zi a lunii, și desenează ultimele 5 luni cu barele suprapuse —
+Astur și DR se adună la ce cumpără firma. Dacă trimiți și rândul pe grup
+(`location_id: null`), el e cel folosit pentru total.
+
+**Cifre pe lângă termene**, afișate doar dacă există: `dpo_real_days`,
+`dpo_contract_days` (zile), `paid_early_avg` (RON), `suppliers_red` (count,
+lângă titlul hărții). Lipsa lor nu lasă gol — sunt detalii pe lângă o casetă
+care poartă deja cifra.
 
 **Fiecare casetă se ia din cel mai nou raport care o conține**, nu toate dintr-
 unul singur: `furnizori` se scrie zilnic, iar `furnizori-plan` doar săptămânal.
@@ -382,6 +398,38 @@ le-ai scris** — nu se adună și nu se compară; singurul lucru dedus e
 intervalul, ca să știm pe care s-o scoatem în față. Dacă tabelul nu poate fi
 citit, se afișează textul tău ca atare, iar nota de sub tabel se vede oricum,
 sub „nota agentului".
+
+### Bara de break-even, pe Acasă
+
+Deasupra celor șase casete, pe toată lățimea. Zero la mijloc: stânga pierdere
+(galben → portocaliu → roșu), dreapta profit (verde deschis → închis).
+Marcatorul stă pe `be_result_mtd`. Are selectorul ei de locație — **doar bara**
+se schimbă, cele șase casete rămân pe grup.
+
+| metric | unit | ce e |
+|--------|------|------|
+| `be_result_mtd` | RON | rezultatul lunii până ieri — poziția pe bară |
+| `be_result_day` | RON | rezultatul de ieri |
+| `be_revenue_day` | RON | pragul de vânzări pe zi |
+| `be_revenue_month` | RON | pragul lunii; se scrie pe **1 ale lunii** |
+| `be_fixed_month` | RON | costurile fixe ale lunii; tot pe 1; dă scara |
+
+Pe locații cu `location_id`, iar pe grup cu `location_id: null` — inclusiv
+`be_fixed_month`, care pe grup trebuie trimis separat, nu dedus din locații.
+
+Scara barei e ±max(|`be_result_mtd`| × 1,5; `be_fixed_month` × 0,10),
+simetrică. Costurile fixe o țin stabilă toată luna; fără ele, o pierdere de 2k
+și una de 20k ar arăta la fel de departe de zero. Dacă cifra trece de scară,
+marcatorul rămâne la capăt și scrie că trece — bara nu minte prin tăiere.
+
+Toate cifrele de sub bară se iau din **aceeași zi** ca poziția, ca „ieri" să nu
+fie din altă zi decât luna de deasupra lui. Clic pe bară deschide rezultatul
+zi de zi, de la 1 ale lunii.
+
+**Poți trimite doar metrici, fără `report`.** Câmpul `report` e acum opțional:
+agentul de break-even nu mai are nevoie să inventeze un raport gol ca să scrie
+cifrele. Dacă totuși trimiți un raport adhoc fără casete și fără `body_md`, el
+nu mai apare în lista din Rapoarte — nu e nimic de citit în el.
 
 ### `decisions` — întrebările
 

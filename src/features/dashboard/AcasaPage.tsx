@@ -15,6 +15,7 @@ import { ultima, useMetrici, useTinte, type Metrica, type Tinta } from '../metri
 import { METRICI_FOLOSITE } from '../taburi/config'
 import { useFonduriProprii } from '../banci/api'
 import { CaseteFixe, DeFacutAzi, type CasetaFixa, type DeFacut } from './AcasaCasete'
+import { BreakEven, METRICI_BE } from './BreakEven'
 
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
@@ -240,7 +241,7 @@ function peOraLucrata(m: Metrica[]): CasetaFixa {
 // ---------- pagina ----------
 
 export function AcasaPage() {
-  const metrici = useMetrici(METRICI_FOLOSITE)
+  const metrici = useMetrici([...METRICI_FOLOSITE, ...METRICI_BE])
   const tinte = useTinte()
   const proprii = useFonduriProprii()
   const alerte = useAlerts(true)
@@ -294,7 +295,10 @@ export function AcasaPage() {
           ))}
         </div>
       ) : (
-        <div className="mt-5"><CaseteFixe casete={casete} /></div>
+        <>
+          <div className="mt-5"><BreakEven randuri={m} /></div>
+          <div className="mt-3"><CaseteFixe casete={casete} /></div>
+        </>
       )}
 
       <DeFacutAzi

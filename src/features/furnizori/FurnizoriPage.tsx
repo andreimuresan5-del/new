@@ -11,7 +11,56 @@ import { perioada as perioadaScrisa } from '../cfo/ui'
 import { azi as ziDeAzi } from '../metrici/api'
 import { VechimeBara } from './VechimeBara'
 import { GraficRestante } from './GraficRestante'
-import { useFurnizori, type SaptamanaPlan } from './api'
+import { CumparariLuni } from './CumparariLuni'
+import { useFurnizori, type CasetaCuRaport, type CifreTermene, type SaptamanaPlan } from './api'
+
+const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
+const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+// O casetă întinsă, cu tabelele deschise. Harta furnizorilor și termenele nu
+// sunt o cifră cu o explicație ascunsă dedesubt: tabelele SUNT conținutul.
+function CasetaIntinsa({ x, titlu }: { x: CasetaCuRaport | null; titlu: string }) {
+  if (!x) {
+    return (
+      <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-4 py-5">
+        <p className="text-sm text-[var(--text-2)]">{titlu}: fără date încă.</p>
+      </div>
+    )
+  }
+  const c = x.c
+  return (
+    <div className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-[13px] text-[var(--text-2)]">{c.title}</p>
+        <p className="cifre text-sm font-semibold">
+          {c.unit === 'RON' ? `${nr0.format(Math.round(c.value))} lei` : c.value}
+        </p>
+      </div>
+      <p className="mt-1 text-sm">{c.verdict}</p>
+      {c.details_md && (
+        <div className="mt-3 border-t border-[var(--linie)] pt-3">
+          <Markdown text={c.details_md} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Cifrele mici de sub termene. Ce lipsește nu se scrie deloc — sunt detalii
+// pe lângă o casetă care poartă deja cifra, nu goluri de umplut.
+function CifreMici({ c }: { c: CifreTermene }) {
+  const bucati: string[] = []
+  if (c.dpoReal != null) {
+    bucati.push(c.dpoContract != null
+      ? `Plătim în ${nr1.format(c.dpoReal).replace(',0', '')} zile, față de ${nr1.format(c.dpoContract).replace(',0', '')} pe factură`
+      : `Plătim în ${nr1.format(c.dpoReal).replace(',0', '')} zile`)
+  }
+  if (c.platitInainte != null) {
+    bucati.push(`plătit înainte de scadență ~${nr0.format(Math.round(c.platitInainte))} lei`)
+  }
+  if (bucati.length === 0) return null
+  return <p className="mt-2 text-sm text-[var(--text-2)]">{bucati.join(' · ')}</p>
+}
 
 function Plan({ saptamani, acum, brut }: {
   saptamani: SaptamanaPlan[] | null
@@ -84,7 +133,8 @@ function Plan({ saptamani, acum, brut }: {
 export function FurnizoriPage() {
   const azi = ziDeAzi()
   const {
-    cifra, top, scadente, plan, saptamani, acum, vechime, restante, seIncarca,
+    cifra, harta, termene, cumparari, cumparariAstur, cumparariDr, luni, cifre,
+    top, scadente, plan, saptamani, acum, vechime, restante, seIncarca,
   } = useFurnizori(azi)
 
   return (
@@ -116,11 +166,57 @@ export function FurnizoriPage() {
             )}
           </div>
 
-          <div className="mt-4">
-            <VechimeBara v={vechime} />
-          </div>
+          <section className="mt-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Harta furnizorilor
+              </h2>
+              {cifre.furnizoriRosii != null && (
+                <p className="text-sm text-[var(--text-2)]">
+                  {nr0.format(cifre.furnizoriRosii)} în roșu
+                </p>
+              )}
+            </div>
+            <div className="mt-2.5">
+              <CasetaIntinsa x={harta} titlu="Harta furnizorilor" />
+            </div>
+          </section>
 
-          <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
+          <section className="mt-7">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Termene de plată
+            </h2>
+            <div className="mt-2.5">
+              <CasetaIntinsa x={termene} titlu="Termene de plată" />
+            </div>
+            <CifreMici c={cifre} />
+          </section>
+
+          <section className="mt-7">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Cumpărări
+            </h2>
+            <div className="mt-2.5">
+              <CumparariLuni luni={luni} />
+            </div>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+              {([cumparari, cumparariAstur, cumparariDr] as const).map((x, i) => (
+                x ? <CasetaMica key={x.c.id} c={x.c} peGrup={false} />
+                  : <Lipsa key={`gol-${i}`} text="fără date încă" />
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-7">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Vechime
+            </h2>
+            <div className="mt-2.5">
+              <VechimeBara v={vechime} />
+            </div>
+          </section>
+
+          <div className="mt-7 grid gap-x-3 gap-y-6 sm:grid-cols-2">
             <section>
               <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
                 Cine
