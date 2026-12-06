@@ -43,6 +43,30 @@ const Intrebare = z.object({
   card_id: z.string().max(60).optional(),
 })
 
+const MiscareTrezorerie = z.object({
+  // Cheia vine de la agent și e stabilă: retrimiterea corectează rândul, nu
+  // adaugă unul nou. O cheie care conține ora rulării ar dubla tot registrul.
+  entry_key: z.string().min(1).max(120),
+  day: date,
+  // Ora lipsește des (o postare pe WhatsApp fără oră). Nu o inventăm.
+  time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).nullable().optional(),
+  location_id: z.union([z.literal(1), z.literal(2)]),
+  register: z.enum(['casa', 'avansuri']),
+  type: z.enum([
+    'incasare_vanzari', 'incasare_avans', 'plata_cu_document',
+    'plata_neverificata', 'depunere_banca', 'corectie',
+  ]),
+  // Semnul e singurul care spune direcția: + intrare, − ieșire.
+  amount: z.number().refine((v) => v !== 0, 'suma nu poate fi 0'),
+  description: z.string().max(400).nullable().optional(),
+  has_document: z.boolean().default(false),
+  evidence_url: z.string().url().max(1000).nullable().optional(),
+  source: z.enum(['symbai', 'whatsapp']),
+  posted_by: z.string().max(60).nullable().optional(),
+  status: z.enum(['verificat', 'de_lamurit']).default('verificat'),
+  note: z.string().max(400).nullable().optional(),
+})
+
 const Payload = z.object({
   run: z.object({
     kind: z.enum(['daily', 'weekly', 'monthly', 'adhoc']),
@@ -131,6 +155,7 @@ const Payload = z.object({
     due_date: date.nullable().optional(),
     decision_needed: z.string().max(200),
   })).max(5).default([]),
+  treasury_entries: z.array(MiscareTrezorerie).max(500).default([]),
   outcomes: z.array(z.object({
     recommendation_id: z.string().uuid(),
     outcome: z.string(),
@@ -209,6 +234,30 @@ export default async function handler(req: Req, res: Res) {
     }
   }
 
+  // 3b. Mișcările de casă și de avansuri.
+  //
+  // Aceeași regulă ca la indicatori: pachetul întreg, iar dacă pică, rând cu
+  // rând, ca să se afle care e de vină. Un registru la care lipsesc rânduri
+  // fără să spună nimeni e mai rău decât un registru gol.
+  const trezorerieRespinse: { entry_key: string; motiv: string }[] = []
+  let trezorerieScrise = 0
+
+  if (p.treasury_entries.length) {
+    const randuri = p.treasury_entries.map((e) => ({
+      ...e, run_id, updated_at: new Date().toISOString(),
+    }))
+    const { error } = await db.from('cfo_treasury_entries').upsert(randuri, { onConflict: 'entry_key' })
+    if (!error) {
+      trezorerieScrise = randuri.length
+    } else {
+      for (const r of randuri) {
+        const { error: e1 } = await db.from('cfo_treasury_entries').upsert([r], { onConflict: 'entry_key' })
+        if (e1) trezorerieRespinse.push({ entry_key: r.entry_key, motiv: e1.message })
+        else trezorerieScrise += 1
+      }
+    }
+  }
+
   // 4. Alerte — una deja văzută sau rezolvată NU se suprascrie
   const probleme: string[] = []
   if (p.alerts.length) {
@@ -245,6 +294,8 @@ export default async function handler(req: Req, res: Res) {
       report: 1,
       metrics: metriciScrise,
       metrics_rejected: metriciRespinse,
+      treasury_entries: trezorerieScrise,
+      treasury_entries_rejected: trezorerieRespinse,
       alerts: p.alerts.length,
       recommendations: p.recommendations.length,
       outcomes: p.outcomes.length,

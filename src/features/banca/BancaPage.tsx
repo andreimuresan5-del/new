@@ -16,6 +16,7 @@ import {
 import { BankPickerDialog } from './BankPickerDialog'
 import { ContManualDialog } from './ContManualDialog'
 import { CaseteBanci } from './CaseteBanci'
+import { TabelBani } from '../trezorerie/TabelBani'
 
 const lei = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -163,7 +164,6 @@ export function BancaPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
-      <CaseteBanci />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-[var(--text)]">Bănci &amp; cash</h1>
@@ -194,6 +194,9 @@ export function BancaPage() {
           </button>
         </div>
       </div>
+
+      <TabelBani />
+      <CaseteBanci />
 
       {finishAuth.isPending && (
         <p className="mt-4 rounded-md bg-black/[0.03] p-3 text-sm text-[var(--text-2)]">Se finalizează conectarea…</p>

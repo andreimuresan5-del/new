@@ -12,6 +12,7 @@ import { ReguliPage } from './features/cfo/ReguliPage'
 import { MarketingPage } from './features/marketing/MarketingPage'
 import { AcasaPage } from './features/dashboard/AcasaPage'
 import { TintePage } from './features/metrici/TintePage'
+import { RegistruPage } from './features/trezorerie/RegistruPage'
 import { TabPage } from './features/taburi/TabPage'
 
 function Home() {
@@ -84,6 +85,7 @@ function App() {
               }
             />
             <Route path="/banca" element={<BancaPage />} />
+            <Route path="/registru/:registru" element={<RegistruPage />} />
             <Route path="/decizii" element={<DeciziiPage />} />
             <Route path="/rapoarte" element={<RapoartePage />} />
             <Route path="/rapoarte/:id" element={<RaportPage />} />

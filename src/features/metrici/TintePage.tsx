@@ -9,6 +9,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { LOCATII } from '../cfo/api'
 import { Gol } from '../cfo/ui'
 import { azi, useTinte, type Tinta } from './api'
+import { SolduriInitiale } from '../trezorerie/SolduriInitiale'
 
 const nr = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
@@ -229,6 +230,8 @@ export function TintePage() {
           <ul className="mt-2.5 space-y-2">{restul.map(rand)}</ul>
         </section>
       )}
+
+      <SolduriInitiale />
     </div>
   )
 }
