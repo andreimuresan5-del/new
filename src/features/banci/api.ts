@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../auth/AuthContext'
+import { DATORII, useAccounts, useInstitutions } from '../banca/api'
 
 export type FelCredit = 'credit_termen_lung' | 'linie_credit' | 'leasing'
 
@@ -127,4 +128,61 @@ export function rataEInPericol(c: Credit, baniInConturi: number): boolean {
   if (scadenta < azi) scadenta.setMonth(scadenta.getMonth() + 1)
   const zile = Math.ceil((scadenta.getTime() - azi.getTime()) / 86_400_000)
   return zile <= 3 && baniInConturi < c.monthly_payment
+}
+
+// Soldul propriu al unui cont curent, când banca are linie de credit legată.
+//
+// ING trimite UN SINGUR sold, de tip XPCD („Expected balance"), și acela
+// include linia netrasă: 405k pe ecran sunt aproape în întregime credit
+// neatins, nu bani ai firmei. Nu există câmp separat în API — verificat pe
+// 06.12.2026, răspunsul conține o singură intrare.
+//
+// Deci soldul propriu se DEDUCE: afișat − (limită − folosit). E o deducție, nu
+// o cifră primită de la bancă, și pagina spune asta.
+export function soldPropriu(
+  soldAfisat: number, linie: Credit | undefined,
+): { valoare: number; dedus: boolean } {
+  if (!linie || linie.limit_amount == null || linie.balance == null) {
+    return { valoare: soldAfisat, dedus: false }
+  }
+  const netrasa = linie.limit_amount - linie.balance
+  return { valoare: soldAfisat - netrasa, dedus: true }
+}
+
+export function linieDeCredit(credite: Credit[]): Credit | undefined {
+  return credite.find((c) => c.kind === 'linie_credit')
+}
+
+// Fondurile proprii ale firmei: banii din conturi, FĂRĂ linia de credit netrasă.
+//
+// Se folosește și pe Acasă, și în tabul Bănci. Dacă ar fi calculat în două
+// locuri, Acasă ar putea arăta 405k și Bănci −452 pentru aceeași zi — iar un
+// tablou care se contrazice singur nu se mai citește.
+export function useFonduriProprii() {
+  const institutii = useInstitutions()
+  const conturi = useAccounts()
+  const credite = useCredite()
+
+  const curente = (conturi.data ?? []).filter(
+    (a) => a.currency === 'RON' && !DATORII.includes(a.account_type) && a.include_in_total,
+  )
+
+  let total = 0
+  let dedus = false
+  for (const nume of BANCI) {
+    const inst = (institutii.data ?? []).find((i) => i.name.toUpperCase().includes(nume.toUpperCase()))
+    if (!inst) continue
+    const afisat = curente.filter((a) => a.institution_id === inst.id)
+      .reduce((s, a) => s + (a.current_balance ?? 0), 0)
+    const linie = linieDeCredit((credite.data ?? []).filter((c) => c.bank === nume))
+    const p = soldPropriu(afisat, linie)
+    if (p.dedus) dedus = true
+    total += p.valoare
+  }
+
+  return {
+    valoare: total,
+    dedus,
+    seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading,
+  }
 }

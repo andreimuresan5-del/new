@@ -111,11 +111,26 @@ async function syncSolduri(): Promise<{ detached: string[]; emptied: string[] }>
         continue;
       }
 
-      const balance = pickBalance(body.balances ?? []);
+      const toate = body.balances ?? [];
+      const balance = pickBalance(toate);
       if (balance === null) continue;
 
+      // Păstrăm ȘI tipul soldului ales, ȘI toate variantele primite. La ING,
+      // contul are linie de credit, iar „disponibil" include linia netrasă:
+      // fără tip, nu se poate spune dacă cifra afișată sunt bani proprii sau
+      // credit neatins.
+      const ales = toate.find(
+        (b: { balance_type?: string; balance_amount?: { amount?: string } }) =>
+          Number(b?.balance_amount?.amount) === balance,
+      );
+
       await admin.from("bank_accounts")
-        .update({ current_balance: balance, updated_at: new Date().toISOString() })
+        .update({
+          current_balance: balance,
+          balance_type: ales?.balance_type ?? null,
+          balances_raw: toate,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", acc.id);
       await admin.from("bank_balances_history")
         .insert({ account_id: acc.id, balance });

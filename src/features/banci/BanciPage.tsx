@@ -21,8 +21,8 @@ import { useFluxZilnic } from '../dashboard/api'
 import { ultima, useMetrici } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
 import {
-  BANCI, CULOARE_STARE, NUME_FEL, rataEInPericol, stareaLegaturii,
-  useCredite, type Credit,
+  BANCI, CULOARE_STARE, linieDeCredit, NUME_FEL, rataEInPericol, soldPropriu,
+  stareaLegaturii, useCredite, useFonduriProprii, type Credit,
 } from './api'
 
 const nr2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -122,16 +122,27 @@ function useBani() {
   const conturi = useAccounts()
   const credite = useCredite()
   const metrici = useMetrici(METRICI_FOLOSITE)
+  const proprii = useFonduriProprii()
 
   const m = metrici.data ?? []
   const curente = (conturi.data ?? []).filter(
     (a) => a.currency === 'RON' && !DATORII.includes(a.account_type),
   )
-  const fonduriProprii = curente
-    .filter((a) => a.include_in_total)
-    .reduce((s, a) => s + (a.current_balance ?? 0), 0)
 
+  // Fonduri proprii = NUMAI banii firmei, calculate într-un singur loc (vezi
+  // useFonduriProprii): Acasă și tabul Bănci trebuie să spună același lucru.
+  const fonduriProprii = proprii.valoare
+
+  // Creditele includ și cât e tras din linie.
   const totalCredite = (credite.data ?? []).reduce((s, c) => s + (c.balance ?? 0), 0)
+  // Suma ratelor, cu dobânzi și comisioane. E cifra care se compară cu cash-ul:
+  // soldul creditului spune cât datorezi, rata spune cât trebuie să ai luna asta.
+  const ratePeLuna = (credite.data ?? []).reduce((s, c) => s + (c.monthly_payment ?? 0), 0)
+  const deConfirmat = BANCI.some((nume) => {
+    const credite_ = (credite.data ?? []).filter((c) => c.bank === nume)
+    const l = linieDeCredit(credite_)
+    return l != null && l.limit_amount != null && l.balance != null
+  })
 
   const cash = [1, 2].map((l) => ultima(m, 'cash_on_hand', l)?.valoare ?? null)
   const avansuri = [1, 2].map((l) => ultima(m, 'advances_balance', l)?.valoare ?? null)
@@ -141,7 +152,7 @@ function useBani() {
       : ultima(m, metric, null)?.valoare ?? null
 
   return {
-    institutii, conturi, credite, curente, fonduriProprii, totalCredite,
+    institutii, conturi, credite, curente, fonduriProprii, totalCredite, ratePeLuna, deConfirmat,
     cash, avansuri,
     cashTotal: total(cash, 'cash_on_hand'),
     avansuriTotal: total(avansuri, 'advances_balance'),
@@ -159,8 +170,13 @@ function despreBanca(nume: string, d: ReturnType<typeof useBani>) {
     : []
   const credite = (d.credite.data ?? []).filter((c) => c.bank === nume)
   const stare = stareaLegaturii(institutie?.last_synced_at)
-  const soldCurent = conturi.reduce((s, a) => s + (a.current_balance ?? 0), 0)
-  return { institutie, conturi, credite, stare, soldCurent }
+  const soldAfisat = conturi.reduce((s, a) => s + (a.current_balance ?? 0), 0)
+  const linie = linieDeCredit(credite)
+  const propriu = soldPropriu(soldAfisat, linie)
+  const netrasa = linie?.limit_amount != null && linie.balance != null
+    ? linie.limit_amount - linie.balance
+    : null
+  return { institutie, conturi, credite, stare, soldAfisat, propriu, linie, netrasa }
 }
 
 // ---------- nivelul 1 ----------
@@ -182,8 +198,13 @@ export function BanciNivel1() {
           banda={CULOARE_STARE[nelegate.length === BANCI.length ? 'nelegat' : nelegate.length ? 'vechi' : 'proaspat']}
           subsol={nelegate.length > 0 ? `${nelegate.join(', ')} ${nelegate.length === 1 ? 'nelegată' : 'nelegate'}` : undefined}
         >
-          <Cifra eticheta={liniaIncompleta ? 'Fonduri proprii (brut)' : 'Fonduri proprii'} valoare={lei(d.fonduriProprii)} />
+          <Cifra eticheta="Fonduri proprii" valoare={lei(d.fonduriProprii)} />
           <Cifra eticheta="Credite" valoare={lei(d.totalCredite)} />
+          {d.ratePeLuna > 0 && (
+            <p className="mt-1.5 text-sm text-[var(--text-2)]">
+              Rate pe lună: <span className="cifre font-medium text-[var(--text)]">~{scurtRon(d.ratePeLuna)} lei</span>
+            </p>
+          )}
         </Caseta>
 
         <Caseta titlu="Cash total" to="/banca/cash" banda={CULOARE_STARE.proaspat}>
@@ -211,6 +232,13 @@ export function BanciNivel1() {
           linia ING (Extra'ROL): limita și soldul folosit nu sunt completate.{' '}
           <Link to="/tinte" className="underline">Completează-le</Link>, sau importă extrasul
           contului {liniaING?.account_ref ?? 'liniei'} și se citesc singure.
+        </p>
+      )}
+      {!liniaIncompleta && d.deConfirmat && (
+        <p className="mt-4 max-w-2xl text-xs text-[var(--text-3)]">
+          Soldul ING de confirmat: poate include linia de credit. Banca trimite un singur sold
+          („Expected balance"), din care scădem linia netrasă — e o deducție, nu o cifră primită
+          separat.
         </p>
       )}
       <p className="mt-2 max-w-2xl text-xs text-[var(--text-3)]">
@@ -294,7 +322,7 @@ export function BanciNivel2Conturi() {
       )}
 
       <ul className="mt-5 grid items-start gap-3 sm:grid-cols-2">
-        {BANCI.map((nume) => {
+        {[...BANCI, ...altiCreditori(d)].map((nume) => {
           const b = despreBanca(nume, d)
           const pericol = b.credite.some((c) => rataEInPericol(c, d.fonduriProprii))
           return (
@@ -310,13 +338,24 @@ export function BanciNivel2Conturi() {
               }
             >
               <Cifra
-                eticheta="Cont curent"
-                valoare={b.stare === 'nelegat' ? 'nelegat' : leiExact(b.soldCurent)}
+                eticheta={b.propriu.dedus ? 'Sold propriu cont curent' : 'Cont curent'}
+                valoare={b.stare === 'nelegat' ? 'nelegat' : leiExact(b.propriu.valoare)}
                 slab={b.stare === 'nelegat'}
               />
               {b.credite.length > 0 && (
                 <div className="mt-3 border-t border-[var(--linie)] pt-2">
-                  {b.credite.map((c) => <CreditScurt key={c.id} c={c} />)}
+                  {b.linie && b.linie.limit_amount != null && b.linie.balance != null ? (
+                    <>
+                      <Rand
+                        e="Linie de credit folosită"
+                        v={`${leiExact(b.linie.balance)} din ${leiExact(b.linie.limit_amount)}`}
+                      />
+                      <Rand e="Disponibil total" v={leiExact(b.propriu.valoare + (b.netrasa ?? 0))} />
+                    </>
+                  ) : null}
+                  {b.credite
+                    .filter((c) => c.kind !== 'linie_credit' || c.limit_amount == null)
+                    .map((c) => <CreditScurt key={c.id} c={c} />)}
                 </div>
               )}
             </Caseta>
@@ -332,6 +371,15 @@ export function BanciNivel2Conturi() {
 
 // `cuNume` e fals acolo unde titlul casetei spune deja despre ce credit e
 // vorba; altfel numele apare de două ori, unul sub altul.
+// Creditori care nu sunt bănci cu conturi: leasing, de pildă. N-au cont curent
+// de citit, dar au rată — și rata e cifra care contează lunar.
+function altiCreditori(d: ReturnType<typeof useBani>): string[] {
+  const aleBancilor = new Set(BANCI.map((b) => b.toUpperCase()))
+  return [...new Set((d.credite.data ?? [])
+    .map((c) => c.bank)
+    .filter((b) => !aleBancilor.has(b.toUpperCase())))]
+}
+
 function CreditScurt({ c, cuNume = true }: { c: Credit; cuNume?: boolean }) {
   if (c.kind === 'linie_credit') {
     return (

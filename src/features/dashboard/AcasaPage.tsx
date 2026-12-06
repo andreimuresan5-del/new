@@ -15,6 +15,7 @@ import {
   type Metrica, type Tinta,
 } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
+import { useFonduriProprii } from '../banci/api'
 import { CaseteFixe, DeFacutAzi, type CasetaFixa, type DeFacut } from './AcasaCasete'
 import { scurtRon } from '../cfo/Casete'
 
@@ -120,8 +121,13 @@ function lunaCurenta(m: Metrica[], t: Tinta[]): CasetaFixa {
   return { cheie: 'luna', eticheta: 'Luna curentă · până ieri', valoare: lei(v), randuri, banda, to: '/vanzari' }
 }
 
-function baniDisponibili(m: Metrica[]): CasetaFixa {
-  const conturi = ultima(m, 'cash_balance', 'grup')
+function baniDisponibili(
+  m: Metrica[], proprii: { valoare: number; dedus: boolean } | null,
+): CasetaFixa {
+  // Banii din bancă se citesc direct din conturi, nu din ce raportează agentul:
+  // la ING, soldul trimis de bancă include linia de credit netrasă, iar agentul
+  // îl copiază ca atare. Aici se scade.
+  const conturi = proprii ? { valoare: proprii.valoare, zi: '' } : ultima(m, 'cash_balance', 'grup')
   const casa = ultima(m, 'cash_on_hand', 'grup')
   if (!conturi && !casa) {
     return {
@@ -134,10 +140,16 @@ function baniDisponibili(m: Metrica[]): CasetaFixa {
   let banda: CasetaFixa['banda']
 
   const zile = ultima(m, 'runway_days', 'grup')
-  if (zile) {
+  if (zile && !proprii?.dedus) {
     const sapt = zile.valoare / 7
     banda = sapt < 2 ? 'red' : sapt < 4 ? 'yellow' : 'green'
     randuri.push({ text: `acoperă ${nr1.format(sapt).replace(',0', '')} săptămâni de plăți`, stare: banda })
+  } else if (zile) {
+    // Agentul a calculat acoperirea pe soldul brut al băncii, care includea
+    // linia de credit netrasă. Arătată aici, lângă fondurile proprii, ar fi o
+    // liniște falsă — mai bine lipsește până o recalculează el.
+    banda = 'yellow'
+    randuri.push({ text: 'acoperirea e de recalculat: agentul o face pe soldul brut', stare: 'yellow' })
   }
 
   // Dacă numerarul din casă lipsește, se spune — altfel cifra pare să-l includă.
@@ -146,11 +158,16 @@ function baniDisponibili(m: Metrica[]): CasetaFixa {
       ? `conturi ${scurtRon(conturi?.valoare ?? 0)} · casă ${scurtRon(casa.valoare)}`
       : 'doar conturile ING; numerarul din casă nu e raportat',
   })
+  if (proprii?.dedus) {
+    randuri.push({ text: 'fără linia de credit netrasă' })
+  }
 
   return { cheie: 'bani', eticheta: 'Bani disponibili', valoare: lei(total), randuri, banda, to: '/banca' }
 }
 
-function furnizoriRestanti(m: Metrica[]): CasetaFixa {
+function furnizoriRestanti(
+  m: Metrica[], proprii: { valoare: number; dedus: boolean } | null,
+): CasetaFixa {
   const u = ultima(m, 'overdue_payables', 'grup')
   if (!u) {
     return {
@@ -158,14 +175,19 @@ function furnizoriRestanti(m: Metrica[]): CasetaFixa {
       lipsa: 'Agentul n-a trimis încă facturile restante.', to: '/furnizori',
     }
   }
-  const bani = ultima(m, 'cash_balance', 'grup')
+  // Comparația se face cu fondurile PROPRII. Cu soldul brut al ING, care
+  // include linia netrasă, scria „banii din conturi acoperă suma" pentru 174k
+  // pe care firma nu îi are — și cineva ar fi plătit crezând că îi are.
+  const bani = proprii ? { valoare: proprii.valoare } : ultima(m, 'cash_balance', 'grup')
   const randuri: CasetaFixa['randuri'] = []
   let banda: CasetaFixa['banda'] = u.valoare > 0 ? 'yellow' : 'green'
-  if (bani && bani.valoare > 0) {
+  if (bani) {
     const acoperit = u.valoare <= bani.valoare
     banda = u.valoare === 0 ? 'green' : acoperit ? 'yellow' : 'red'
     randuri.push({
-      text: acoperit ? 'banii din conturi acoperă suma' : 'peste cât e în conturi',
+      text: acoperit
+        ? 'fondurile proprii acoperă suma'
+        : `peste fondurile proprii (${scurtRon(bani.valoare)} lei)`,
       stare: banda,
     })
   }
@@ -234,6 +256,7 @@ function asturFataDePrag(m: Metrica[], t: Tinta[]): CasetaFixa {
 export function AcasaPage() {
   const metrici = useMetrici(METRICI_FOLOSITE)
   const tinte = useTinte()
+  const proprii = useFonduriProprii()
   const alerte = useAlerts(true)
   const recomandari = useRecommendations()
   const raport = useLatestDaily()
@@ -244,8 +267,8 @@ export function AcasaPage() {
   const casete: CasetaFixa[] = metrici.isLoading || tinte.isLoading
     ? []
     : [
-        vanzariIeri(m), lunaCurenta(m, t), baniDisponibili(m),
-        furnizoriRestanti(m), foodCost(m), asturFataDePrag(m, t),
+        vanzariIeri(m), lunaCurenta(m, t), baniDisponibili(m, proprii.seIncarca ? null : proprii),
+        furnizoriRestanti(m, proprii.seIncarca ? null : proprii), foodCost(m), asturFataDePrag(m, t),
       ]
 
   const rosii = (alerte.data ?? []).filter((a) => a.severity === 'red')
