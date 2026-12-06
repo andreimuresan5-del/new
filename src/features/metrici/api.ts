@@ -104,6 +104,7 @@ export function inceputDeLuna(zi: string): string { return `${zi.slice(0, 7)}-01
 type Agregare =
   | { fel: 'suma' }
   | { fel: 'pondere'; cu: string }
+  | { fel: 'yoy'; cu: string }
   | { fel: 'raport'; sus: string; jos: string }
   | { fel: 'pe_ore' }
   | { fel: 'doar_grup' }
@@ -117,12 +118,16 @@ const AGREGARE: Record<string, Agregare> = {
   purchases_to_sales: { fel: 'pondere', cu: 'revenue_net' },
   delivery_share: { fel: 'pondere', cu: 'revenue_net' },
   ebitda_mtd_pct: { fel: 'pondere', cu: 'revenue_net' },
-  revenue_yoy_pct: { fel: 'pondere', cu: 'revenue_net' },
   revenue_4w_trend_pct: { fel: 'pondere', cu: 'revenue_net' },
   labour_cost_pct: { fel: 'pondere', cu: 'revenue_net' },
   consumables_pct: { fel: 'pondere', cu: 'revenue_net' },
   margin: { fel: 'pondere', cu: 'revenue_net' },
-  guests_yoy_pct: { fel: 'pondere', cu: 'covers' },
+
+  // Creșterea față de anul trecut se ponderează cu ANUL TRECUT, nu cu acum.
+  // Astur 4k→6k (+50%) și Drunken Rat 14k→12k (−14%) fac 18k față de 18k, adică
+  // 0%. Ponderat cu vânzările de acum ar ieși +7% — o creștere care nu există.
+  revenue_yoy_pct: { fel: 'yoy', cu: 'revenue_net' },
+  guests_yoy_pct: { fel: 'yoy', cu: 'covers' },
 
   // rapoarte: suma de sus împărțită la suma de jos
   avg_check: { fel: 'raport', sus: 'revenue_net', jos: 'orders' },
@@ -188,6 +193,25 @@ export function valoareaZilei(
 
     if (cum.fel === 'doar_grup') return null
     if (cum.fel === 'suma') return peLocatii.reduce((s, m) => s + m.value, 0)
+
+    if (cum.fel === 'yoy') {
+      // Baza de anul trecut nu stă în `cfo_metrics`: se deduce din cifra de
+      // acum și din procentul locației, acum_i / (1 + pct_i/100). Dacă unei
+      // locații îi lipsește cifra de acum, sau procentul ei spune că anul
+      // trecut era zero ori negativ, grupul n-are yoy — nu îl aproximăm.
+      let acum = 0
+      let anTrecut = 0
+      for (const m of peLocatii) {
+        const v = peLocatiiInZi(randuri, cum.cu, zi)
+          .find((x) => x.location_id === m.location_id)?.value
+        if (v == null) return null
+        const factor = 1 + m.value / 100
+        if (factor <= 0) return null
+        acum += v
+        anTrecut += v / factor
+      }
+      return anTrecut === 0 ? null : (acum / anTrecut - 1) * 100
+    }
 
     if (cum.fel === 'pondere') {
       let sus = 0

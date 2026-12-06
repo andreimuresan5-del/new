@@ -16,6 +16,8 @@ export const NUME_FEL: Record<FelCredit, string> = {
 export interface Credit {
   id: string
   bank: string
+  // Contul din care se scade linia netrasă. Gol = nu știm, și atunci nu ghicim.
+  account_id: string | null
   kind: FelCredit
   label: string | null
   account_ref: string | null
@@ -42,7 +44,7 @@ export function useCredite() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cfo_credits')
-        .select('id, bank, kind, label, account_ref, limit_amount, balance, balance_date, monthly_payment, due_day, interest, linked, note, set_by')
+        .select('id, bank, account_id, kind, label, account_ref, limit_amount, balance, balance_date, monthly_payment, due_day, interest, linked, note, set_by')
         .order('bank')
       if (error) throw error
       return (data ?? []).map((c) => ({
@@ -167,15 +169,14 @@ export function useFonduriProprii() {
     (a) => a.currency === 'RON' && !DATORII.includes(a.account_type) && a.include_in_total,
   )
 
+  // Se merge pe CONTURI, nu pe bănci: linia de credit e legată de contul ei.
   let total = 0
   let dedus = false
-  for (const nume of BANCI) {
-    const inst = (institutii.data ?? []).find((i) => i.name.toUpperCase().includes(nume.toUpperCase()))
-    if (!inst) continue
-    const afisat = curente.filter((a) => a.institution_id === inst.id)
-      .reduce((s, a) => s + (a.current_balance ?? 0), 0)
-    const linie = linieDeCredit((credite.data ?? []).filter((c) => c.bank === nume))
-    const p = soldPropriu(afisat, linie)
+  for (const cont of curente) {
+    const linie = (credite.data ?? []).find(
+      (c) => c.kind === 'linie_credit' && c.account_id === cont.id,
+    )
+    const p = soldPropriu(cont.current_balance ?? 0, linie)
     if (p.dedus) dedus = true
     total += p.valoare
   }

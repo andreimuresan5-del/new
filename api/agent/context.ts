@@ -66,7 +66,7 @@ export default async function handler(req: Req, res: Res) {
   // și să nu le calculeze altfel decât aplicația.
   const { data: liniiCredit } = await db
     .from('cfo_credits')
-    .select('bank, limit_amount, balance, balance_date')
+    .select('bank, account_id, limit_amount, balance, balance_date')
     .eq('kind', 'linie_credit')
 
   // Până când sunt sigur complete tranzacțiile fiecărui cont. Agentul are nevoie
@@ -75,32 +75,19 @@ export default async function handler(req: Req, res: Res) {
     .from('bank_institutions').select('id, name, status, last_synced_at')
   const bancaDupaId = new Map((institutii ?? []).map((b) => [b.id, b]))
 
-  // Linia se scade o singură dată pe bancă, din contul cu soldul cel mai mare:
-  // la ING, linia e legată de contul curent, iar cel de POS stă pe zero. Când
-  // importăm extrasul contului liniei (999919527325), suma trasă se va citi
-  // direct și toată estimarea asta dispare.
-  const contulPrincipal = new Map<string, string>()
-  for (const c of conturi.data ?? []) {
-    const actual = contulPrincipal.get(c.institution_id)
-    const sold = Number(c.current_balance ?? 0)
-    const soldActual = actual
-      ? Number((conturi.data ?? []).find((x) => x.id === actual)?.current_balance ?? 0)
-      : -Infinity
-    if (!actual || sold > soldActual) contulPrincipal.set(c.institution_id, c.id)
-  }
-
+  // Linia se scade din CONTUL EI, nu din „contul cu soldul cel mai mare".
+  // Regula veche nimerea corect la ING doar fiindcă al doilea cont stă pe zero;
+  // în ziua în care ar intra bani pe POS, linia s-ar scădea din contul greșit și
+  // fondurile proprii ar ieși greșite fără ca nimeni să vadă de ce.
   let own_funds_total = 0
 
   const bank_accounts = (conturi.data ?? []).map((c) => {
     const b = bancaDupaId.get(c.institution_id)
-    const linie = (liniiCredit ?? []).find(
-      (l) => b?.name && l.bank && b.name.toUpperCase().includes(String(l.bank).toUpperCase()),
-    )
+    const linie = (liniiCredit ?? []).find((l) => l.account_id === c.id)
     const limita = linie?.limit_amount == null ? null : Number(linie.limit_amount)
     const trasa = linie?.balance == null ? null : Number(linie.balance)
     const netrasa = limita != null && trasa != null ? limita - trasa : 0
-    const eCelPrincipal = contulPrincipal.get(c.institution_id) === c.id
-    const own = Number(c.current_balance ?? 0) - (eCelPrincipal ? netrasa : 0)
+    const own = Number(c.current_balance ?? 0) - netrasa
     if (c.include_in_total) own_funds_total += own
 
     return {

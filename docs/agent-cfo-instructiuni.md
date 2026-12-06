@@ -282,8 +282,9 @@ Rândul tău pe grup are mereu prioritate; ce urmează e doar plasa de siguranț
 | fel | cum |
 |-----|-----|
 | lei, bucăți | se adună |
-| procente (prime cost, food cost, delivery share, cumpărări/vânzări, EBITDA %, yoy, marjă) | **medie ponderată cu vânzările** locației |
-| `guests_yoy_pct` | ponderat cu `covers` |
+| procente (prime cost, food cost, delivery share, cumpărări/vânzări, EBITDA %, marjă) | **medie ponderată cu vânzările** locației |
+| `revenue_yoy_pct` | **Σ vânzări acum / Σ vânzări an trecut − 1** — ponderat cu ANUL TRECUT |
+| `guests_yoy_pct` | la fel, cu `covers` de anul trecut |
 | `avg_check` | Σ vânzări / Σ comenzi |
 | `revenue_per_labour_hour` | Σ vânzări / Σ ore, orele deduse din rata fiecărei locații |
 | săptămâni și zile de acoperire (`cash_runway_*`, `runway_days`, `stock_days`) | **nu se compun din locații** — doar ce trimiți tu pe grup |
@@ -296,8 +297,25 @@ date încă" — nu aproximează.
 Mai devreme, „vânzări pe oră lucrată" arăta 260 lei/oră, adică 110 de la Astur
 plus 150 de la Drunken Rat adunate. De-aceea regula e scrisă aici.
 
+**Creșterea față de anul trecut se ponderează cu anul trecut, nu cu acum.**
+Astur crește de la 4k la 6k (+50%), Drunken Rat scade de la 14k la 12k (−14%):
+grupul face 18k față de 18k, adică **0%**. Ponderat cu vânzările de acum ar
+ieși +7%, o creștere care nu există. Baza de anul trecut o deduce aplicația din
+cifra de acum și din procentul tău, `acum / (1 + pct/100)`; de-aceea, dacă
+trimiți `revenue_yoy_pct` pe o locație, trimite și `revenue_net`-ul ei în
+aceeași zi (și `covers` lângă `guests_yoy_pct`). Fără ele, grupul scrie „fără
+date încă". Dacă o locație n-are an trecut, trimite tu rândul pe grup sau
+niciunul — nu îl compunem din ce avem.
+
 **Metrici noi acceptați:** `own_funds` și `credit_line_drawn` (RON),
 `cash_runway_line_weeks` (`weeks`).
+
+**Linia de credit e legată de contul ei.** În `cfo_credits.account_id` stă
+contul din care se scade partea netrasă — la ING, contul `···4983`
+(RO68INGB0000999908454983). Nu se mai deduce după „contul cu soldul cel mai
+mare": regula veche nimerea doar fiindcă al doilea cont ING stă pe zero. În
+`/api/agent/context`, `bank_accounts[].own_funds` e scăzut doar pe contul legat;
+celelalte conturi își păstrează soldul.
 
 **Țintele `labour_cost_total` și `rent_monthly`** (RON/lună, pe locație) se pun
 din aplicație, la Mai mult → Ținte, și ajung la tine în `current_targets`. Fără

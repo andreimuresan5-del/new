@@ -4,19 +4,22 @@
 import { useState } from 'react'
 import { NUME_FEL, useCredite, useSalveazaCredit, useStergeCredit, type Credit, type FelCredit } from './api'
 import { BANCI } from './api'
+import { DATORII, useAccounts, useInstitutions } from '../banca/api'
 
 const nr2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const bani = (v: number | null) => (v == null ? '—' : `${nr2.format(v)} lei`)
 const data = (d: string | null) => (d ? d.split('-').reverse().join('.') : '—')
 
 const GOL = {
-  bank: 'BT', kind: 'credit_termen_lung' as FelCredit, label: '',
+  bank: 'BT', kind: 'credit_termen_lung' as FelCredit, label: '', account_id: '',
   limit_amount: '', balance: '', balance_date: '', monthly_payment: '',
   due_day: '', interest: '', note: '',
 }
 
 export function CrediteForm() {
   const { data: credite, isLoading } = useCredite()
+  const conturi = useAccounts()
+  const institutii = useInstitutions()
   const salveaza = useSalveazaCredit()
   const sterge = useStergeCredit()
   const [deschis, setDeschis] = useState(false)
@@ -25,10 +28,14 @@ export function CrediteForm() {
 
   const numar = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
 
+  const numeleBancii = (idInstitutie: string) =>
+    (institutii.data ?? []).find((i) => i.id === idInstitutie)?.name ?? 'bancă'
+
   function incepe(c?: Credit) {
     setId(c?.id ?? null)
     setF(c ? {
       bank: c.bank, kind: c.kind, label: c.label ?? '',
+      account_id: c.account_id ?? '',
       limit_amount: c.limit_amount?.toString() ?? '',
       balance: c.balance?.toString() ?? '',
       balance_date: c.balance_date ?? '',
@@ -80,6 +87,25 @@ export function CrediteForm() {
                 placeholder="ex. BT · credit investiții"
                 className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
             </label>
+            <label className="text-sm sm:col-span-2">
+              <span className="block text-[var(--text-2)]">Contul liniei</span>
+              <select value={f.account_id} onChange={(e) => setF({ ...f, account_id: e.target.value })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2">
+                <option value="">— niciunul —</option>
+                {(conturi.data ?? [])
+                  .filter((a) => !DATORII.includes(a.account_type))
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {numeleBancii(a.institution_id)} · {a.name}
+                      {a.iban ? ` ···${a.iban.slice(-4)}` : ''}
+                    </option>
+                  ))}
+              </select>
+              <span className="mt-1 block text-xs text-[var(--text-3)]">
+                Doar la linie de credit: partea netrasă se scade din acest cont, pentru fondurile
+                proprii. Lăsat gol, nu se scade de nicăieri — mai bine decât din contul greșit.
+              </span>
+            </label>
             <label className="text-sm">
               <span className="block text-[var(--text-2)]">Limită (lei)</span>
               <input inputMode="decimal" value={f.limit_amount} onChange={(e) => setF({ ...f, limit_amount: e.target.value })}
@@ -124,6 +150,7 @@ export function CrediteForm() {
               ...(id ? { id } : {}),
               bank: f.bank, kind: f.kind,
               label: f.label.trim() || null,
+              account_id: f.account_id || null,
               limit_amount: numar(f.limit_amount),
               balance: numar(f.balance),
               balance_date: f.balance_date || null,
@@ -156,6 +183,11 @@ export function CrediteForm() {
               {c.monthly_payment != null && ` · rată ${bani(c.monthly_payment)}`}
               {c.due_day != null && ` · scadența ziua ${c.due_day}`}
               {c.interest && ` · ${c.interest}`}
+              {c.kind === 'linie_credit' && (
+                c.account_id
+                  ? ` · pe contul ${(conturi.data ?? []).find((a) => a.id === c.account_id)?.name ?? 'necunoscut'}`
+                  : ' · fără cont legat'
+              )}
             </p>
             {c.note && <p className="mt-1 text-sm text-[var(--text-2)]">{c.note}</p>}
             <div className="mt-2 flex gap-3">
