@@ -16,6 +16,7 @@ import { IndicatorPage } from './features/metrici/IndicatorPage'
 import { RegistruPage } from './features/trezorerie/RegistruPage'
 import { VanzariPage } from './features/vanzari/VanzariPage'
 import { MeniulZileiPage } from './features/meniulzilei/MeniulZileiPage'
+import { StocuriPage } from './features/stocuri/StocuriPage'
 import { TabPage } from './features/taburi/TabPage'
 
 function Home() {
@@ -58,16 +59,7 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
             <Route path="/vanzari" element={<VanzariPage />} />
             <Route path="/meniul-zilei" element={<MeniulZileiPage />} />
-            <Route
-              path="/stocuri"
-              element={
-                <TabPage
-                  tab="stocuri"
-                  titlu="Stocuri"
-                  descriere="Intrări, gestiuni, food cost."
-                />
-              }
-            />
+            <Route path="/stocuri" element={<StocuriPage />} />
             <Route
               path="/furnizori"
               element={

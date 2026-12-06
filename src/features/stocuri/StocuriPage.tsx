@@ -1,0 +1,102 @@
+// Tabul Stocuri.
+//
+// Un singur comutator — locația — fiindcă stocul e o fotografie, nu o perioadă:
+// se măsoară la o zi anume, nu se adună peste zile. Perioada ar fi fost un
+// comutator care nu schimbă nimic.
+
+import { useSearchParams } from 'react-router-dom'
+import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
+import { perioada as perioadaScrisa } from '../cfo/ui'
+import { GestiuniBare } from './GestiuniBare'
+import { GraficStoc } from './GraficStoc'
+import {
+  LOCATII_ALEGERE, casetaLocatiei, numeLocatie, useStocuri, type AlegereLocatie,
+} from './api'
+
+const CASETE: { titlu: string; id: string }[] = [
+  { titlu: 'Intrări vs vânzări', id: 'intrari-vs-vanzari' },
+  { titlu: 'Food cost', id: 'food-cost' },
+]
+
+export function StocuriPage() {
+  const [params, setParams] = useSearchParams()
+  const locParam = params.get('l')
+  const locatie: AlegereLocatie = locParam === '1' ? 1 : locParam === '2' ? 2 : 'grup'
+
+  function pune(v: AlegereLocatie) {
+    const noi = new URLSearchParams(params)
+    noi.set('l', String(v))
+    setParams(noi, { replace: true })
+  }
+
+  const { raport, cifra, bare, saptamani, seIncarca } = useStocuri(locatie)
+  const nume = numeLocatie(locatie)
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
+      <h1 className="text-xl font-semibold tracking-tight">Stocuri</h1>
+      <p className="mt-0.5 text-sm text-[var(--text-2)]">Cât stă în gestiuni, și cât stă degeaba.</p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Comutator eticheta="Locația" optiuni={LOCATII_ALEGERE} ales={locatie} alege={pune} />
+      </div>
+
+      {seIncarca && <div className="mt-5 h-40 rounded-[14px] border border-[var(--linie)] bg-[var(--card)]" />}
+
+      {!seIncarca && (
+        <>
+          <div className="mt-5">
+            {cifra ? (
+              <CifraMarePe c={{
+                value: cifra.c.value, unit: cifra.c.unit,
+                delta_abs: cifra.c.delta_abs ?? null, delta_pct: cifra.c.delta_pct ?? null,
+                delta_label: cifra.c.delta_label ?? null,
+                verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
+                sursa: raport
+                  ? `din raportul de ${perioadaScrisa(raport.period_start, raport.period_end)}`
+                  : 'din raportul agentului',
+              }} />
+            ) : (
+              <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
+                <p className="text-sm text-[var(--text-2)]">
+                  Agentul n-a scris încă o casetă de stocuri pe gestiuni.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4">
+            <GestiuniBare bare={bare} />
+          </div>
+
+          <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
+            {CASETE.map(({ titlu, id }) => {
+              const gasit = casetaLocatiei(raport, id, locatie)
+              return (
+                <section key={id}>
+                  <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                    {titlu}
+                  </h2>
+                  <ul className="mt-2.5">
+                    {gasit
+                      ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup} />
+                      : <Lipsa text="fără date încă" />}
+                  </ul>
+                </section>
+              )
+            })}
+          </div>
+
+          <section className="mt-7">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Istoric
+            </h2>
+            <div className="mt-2.5">
+              <GraficStoc saptamani={saptamani} numeLocatie={nume} />
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

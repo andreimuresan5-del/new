@@ -127,9 +127,9 @@ Un singur POST pe rulare, cu tot. Corpul:
 
 ### `cards` — casetele raportului
 
-Aici se uită ei dimineața. **Maxim 30** — raportul zilnic are 6–8, cel
-săptămânal până la 30 (7 subiecte × grup/Astur/DR, plus cifrele pe locații,
-stocuri și furnizori). Peste 30, tot raportul e respins cu 400. Unde casetele
+Aici se uită ei dimineața. **Maxim 40** — raportul zilnic are 6–8, cel
+săptămânal ~34 (Vânzări 23, Stocuri 9, Furnizori 1). Peste 40, tot raportul e
+respins cu 400. Unde casetele
 se afișează într-o grilă simplă se văd primele 6; ordinea în care le trimiți e
 ordinea în care apar, deci pune prima cifra care contează cel mai mult.
 
@@ -191,8 +191,8 @@ O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptăm
 invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
 pe care n-o prinde nimeni.
 
-Raportul săptămânal poate avea până la **30 de casete** (`cards`) — limita
-endpointului. Peste 30, tot raportul e respins cu 400.
+Raportul săptămânal poate avea până la **40 de casete** (`cards`) — limita
+endpointului. Peste 40, tot raportul e respins cu 400.
 
 **Cifra mare** e caseta `grup`, `astur` sau `dr`, după locația aleasă. Clic pe
 ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
@@ -285,6 +285,42 @@ scalează singură, iar locul unde linia taie barele ar fi ales de scară, nu de
 date. Sărbătorile legale sunt scrise sub ziua lor, cu dată, și se calculează
 (inclusiv Paștele ortodox), nu sunt o listă bătută în cod.
 
+
+### Pagina Stocuri
+
+Un singur comutator, locația (Grup · Astur · DR), în adresă. Stocul e o
+fotografie, nu o perioadă: se măsoară la o zi anume, nu se adună peste zile.
+
+| loc | de unde |
+|-----|---------|
+| cifra mare | caseta `stocuri-gestiuni` (+ `-astur`, `-dr`) |
+| barele cu zile de stoc | metricii `stock_days_kitchen`, `stock_days_bar`, `stock_days_tobacco` |
+| Intrări vs vânzări | caseta `intrari-vs-vanzari` (+ sufixe) |
+| Food cost | caseta `food-cost` (+ sufixe) |
+| istoricul | metricii `stock_value` și `stock_over_target`, săptămânal |
+
+**Barele vin din metrici, nu din tabelul din `details_md`.** Tabelul rămâne
+util la clic pe cifra mare, dar cifrele desenate se citesc din `cfo_metrics`,
+unde au locație, zi și unitate. Trimite `stock_days_*` cu `location_id` pentru
+fiecare locație; fără ele, barele scriu „fără date încă".
+
+Țintele sunt scrise în aplicație: bucătărie 7 zile, bar 15, tutun 14.
+Semaforul: până în țintă verde, până la dublul ei galben, peste dublu roșu —
+pragurile astea dau exact emoji-urile din tabelul tău (bar DR 25 din 15 galben,
+bar Astur 38 din 15 roșu, tutun DR 55 din 14 roșu).
+
+Consumabilele n-au țintă și n-au bară: ieșirile lor au început să fie trecute
+pe consum abia de curând, deci „zilele de stoc" la ele n-ar măsura nimic, iar o
+bară fără țintă lângă unele cu țintă s-ar citi tot ca o abatere.
+
+**Pe grup** zilele de stoc nu se compun: zilele a două locații nu se adună și
+nu se mediază — ar trebui stocul total împărțit la consumul total, pe care nu-l
+avem. De aceea pe Grup se arată ambele locații, separat: „Bar Astur", „Bar DR".
+
+**Istoricul** desenează `stock_value` ca bară, cu `stock_over_target` ca bucată
+colorată în interiorul ei — „peste ținte" e o parte din stoc, nu o a doua
+măsurătoare. Deocamdată le trimiți doar pe grup; cu `location_id` ar merge și
+pe locații.
 
 ### `decisions` — întrebările
 
