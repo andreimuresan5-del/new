@@ -80,7 +80,7 @@ export function DeciziiPage() {
   const nimic = !seIncarca && deschise.length === 0 && propuse.length === 0 && intrebari.length === 0
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <h1 className="text-xl font-semibold tracking-tight">Decizii</h1>
       <p className="mt-0.5 text-sm text-[var(--text-2)]">
         Tot ce așteaptă un răspuns de la voi: alerte, recomandări, întrebările din raport.

@@ -281,7 +281,7 @@ export function AcasaPage() {
   ]
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <h1 className="text-xl font-semibold tracking-tight">Acasă</h1>
       <p className="mt-0.5 text-sm text-[var(--text-2)]">
         {new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}

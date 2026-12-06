@@ -192,7 +192,7 @@ export function BanciNivel1() {
   const vechime = vechimeaSumeiTrase(liniaING)
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Cap titlu="Bănci" fir={[{ nume: 'Bănci' }]} />
 
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -291,7 +291,7 @@ export function BanciNivel2Conturi() {
   }, [code, state, finishAuth, params, setParams])
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Cap titlu="Conturi bancare" fir={[{ nume: 'Bănci', to: '/banca' }, { nume: 'Conturi' }]} inapoi="/banca" />
@@ -425,7 +425,7 @@ export function BanciNivel2Registre({ registru }: { registru: 'casa' | 'avansuri
   const titlu = eCash ? 'Cash' : 'Avansuri'
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Cap titlu={titlu} fir={[{ nume: 'Bănci', to: '/banca' }, { nume: titlu }]} inapoi="/banca" />
 
       <ul className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -469,7 +469,7 @@ export function BanciNivel3() {
   if (!nume) return <Navigate to="/banca/conturi" replace />
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Cap
         titlu={nume}
         fir={[{ nume: 'Bănci', to: '/banca' }, { nume: 'Conturi', to: '/banca/conturi' }, { nume }]}

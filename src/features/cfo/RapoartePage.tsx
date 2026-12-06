@@ -32,7 +32,7 @@ export function RapoartePage() {
     : toate.filter((r) => r.kind === fel && !esteMeniulZilei(r))
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <h1 className="text-xl font-semibold tracking-tight">Rapoarte</h1>
       <p className="mt-0.5 text-sm text-[var(--text-2)]">Ce a scris agentul, pe zi, pe săptămână și pe lună.</p>
 

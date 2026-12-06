@@ -72,7 +72,7 @@ export function RegistruPage() {
   const titlu = reg === 'casa' ? 'Registru de casă' : 'Registru de avansuri'
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Link to="/banca" className="text-sm text-[var(--text-2)] underline hover:text-[var(--text)]">
         ← Bănci &amp; cash
       </Link>

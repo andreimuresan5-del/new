@@ -36,7 +36,7 @@ export function RaportPage() {
   const casete = r.cards ?? []
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Link to="/rapoarte" className="text-sm text-[var(--text-2)] underline hover:text-[var(--text)]">
         ← Rapoarte
       </Link>

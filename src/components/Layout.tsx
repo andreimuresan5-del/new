@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
 import { useAlerts, useLatestDaily, useRecommendations, useRaspunsuri } from '../features/cfo/api'
 
@@ -58,6 +59,80 @@ export const SUB_MAI_MULT: Intrare[] = [
   { to: '/reguli', nume: 'Reguli pentru agent', icoana: 'reguli' },
 ]
 
+// Pe laptop, în „Mai mult" intră doar ce nu e deja în bara de sus. Lista se
+// scade din SUS, ca să nu ajungă o pagină în două locuri când se mai adaugă un
+// tab și cineva uită să o scoată de aici.
+const IN_SUS = new Set(SUS.map((m) => m.to))
+export const SUB_MAI_MULT_LAPTOP: Intrare[] = SUB_MAI_MULT.filter((m) => !IN_SUS.has(m.to))
+
+// Meniul „Mai mult" din bara de sus. Se închide la Escape, la clic în afară și
+// când se schimbă pagina — altfel rămâne deschis peste ecranul nou.
+function MaiMultMeniu() {
+  const [deschis, setDeschis] = useState(false)
+  const cutie = useRef<HTMLDivElement>(null)
+  const locatie = useLocation()
+
+  useEffect(() => setDeschis(false), [locatie.pathname])
+
+  useEffect(() => {
+    if (!deschis) return
+    function peClic(e: MouseEvent) {
+      if (!cutie.current?.contains(e.target as Node)) setDeschis(false)
+    }
+    function peTasta(e: KeyboardEvent) {
+      if (e.key === 'Escape') setDeschis(false)
+    }
+    document.addEventListener('mousedown', peClic)
+    document.addEventListener('keydown', peTasta)
+    return () => {
+      document.removeEventListener('mousedown', peClic)
+      document.removeEventListener('keydown', peTasta)
+    }
+  }, [deschis])
+
+  const activ = SUB_MAI_MULT_LAPTOP.some((m) => locatie.pathname.startsWith(m.to))
+
+  return (
+    <div className="relative" ref={cutie}>
+      <button
+        type="button"
+        onClick={() => setDeschis(!deschis)}
+        aria-expanded={deschis}
+        aria-haspopup="menu"
+        className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+          activ
+            ? 'bg-[var(--accent)] text-white'
+            : 'text-[var(--text-2)] hover:bg-black/[0.04] hover:text-[var(--text)]'
+        }`}
+      >
+        <Icoana nume="maimult" clasa="h-4 w-4" />
+        Mai mult
+      </button>
+
+      {deschis && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-30 mt-1 min-w-[220px] overflow-hidden rounded-[12px] border border-[var(--linie)] bg-[var(--card)] py-1 shadow-lg"
+        >
+          {SUB_MAI_MULT_LAPTOP.map((m) => (
+            <NavLink
+              key={m.to} to={m.to} role="menuitem"
+              className={({ isActive }) =>
+                `flex items-center gap-2.5 px-3.5 py-2 text-sm font-medium ${
+                  isActive ? 'bg-black/[0.05] text-[var(--text)]' : 'text-[var(--text-2)] hover:bg-black/[0.04] hover:text-[var(--text)]'
+                }`
+              }
+            >
+              <Icoana nume={m.icoana} clasa="h-4 w-4" />
+              {m.nume}
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Câte lucruri așteaptă un răspuns. Numărul stă pe „Decizii" în ambele bare:
 // altfel o întrebare pusă de agent poate sta o săptămână nevăzută.
 function useCateDeDecis(): number {
@@ -100,7 +175,7 @@ export function Layout() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold tracking-tight">Drunken Rat SRL</p>
-            <p className="hidden text-xs text-[var(--text-3)] lg:block">Drunken Rat · Astur</p>
+            <p className="hidden text-xs text-[var(--text-3)] md:block">Drunken Rat · Astur</p>
           </div>
           <span className="flex shrink-0 items-center gap-3">
             <span className="hidden text-xs text-[var(--text-3)] sm:inline">{profile?.name}</span>
@@ -118,7 +193,10 @@ export function Layout() {
         </div>
 
         {/* Taburile, pe laptop */}
-        <nav className="mx-auto hidden max-w-5xl gap-1 px-4 pb-2 sm:px-6 lg:flex">
+        {/* De la 768px în sus. Pe o fereastră de laptop lată de 900px încap
+            toate taburile, iar înainte rămânea doar bara de telefon. Dacă nu
+            încap pe un rând, se rup pe două — niciunul nu dispare tăiat. */}
+        <nav className="mx-auto hidden max-w-5xl flex-wrap gap-1 px-4 pb-2 sm:px-6 md:flex">
           {sus.map((m) => (
             <NavLink
               key={m.to} to={m.to} end={m.exact}
@@ -135,13 +213,14 @@ export function Layout() {
               {m.to === '/decizii' && <Numar n={deDecis} />}
             </NavLink>
           ))}
+          {owner && SUB_MAI_MULT_LAPTOP.length > 0 && <MaiMultMeniu />}
         </nav>
       </header>
 
       <main className="min-w-0"><Outlet /></main>
 
       {/* Bara de jos, pe telefon */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-[var(--linie)] bg-[var(--card)] pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-[var(--linie)] bg-[var(--card)] pb-[env(safe-area-inset-bottom)] md:hidden">
         {jos.map((m) => (
           <NavLink
             key={m.to} to={m.to} end={m.exact}
