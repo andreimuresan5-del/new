@@ -17,13 +17,13 @@ import { LOCATII, useRaspunsuri, useRaspundeLaIntrebare } from './api'
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-// Lei pe scurt, ca în machetă: 16,9k · 6,4k · 405k · 0,7k.
-// Sub 100 de lei se scrie cifra întreagă — „0,0k" n-ar spune nimic.
+// Lei pe scurt: 16,9k · 6,4k · 405k. Sub o mie se scrie suma întreagă —
+// „0,2k lei" pentru un bon mediu de 180 de lei nu se citește.
 export function scurtRon(v: number): string {
   const a = Math.abs(v)
   if (a >= 100_000) return `${nr0.format(Math.round(v / 1000))}k`
   // „58,0k" se citește ca o precizie pe care n-o avem; zecimala zero cade.
-  if (a >= 100) return `${nr1.format(v / 1000).replace(',0', '')}k`
+  if (a >= 1000) return `${nr1.format(v / 1000).replace(',0', '')}k`
   return nr0.format(Math.round(v))
 }
 

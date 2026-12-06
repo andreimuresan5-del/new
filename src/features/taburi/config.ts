@@ -27,7 +27,7 @@ export const TABURI: Tab[] = [
 // despre ce a scris decât un șablon de nume, de aceea `tab` bate lista asta.
 const DUPA_ID: { sablon: RegExp; tab: TabCaseta }[] = [
   { sablon: /^mz[-_]/i, tab: 'meniul-zilei' },
-  { sablon: /^(grup|astur|dr|drunken|vanzari|delivery)/i, tab: 'vanzari' },
+  { sablon: /^(vz[-_]|grup|astur|dr|drunken|vanzari|delivery)/i, tab: 'vanzari' },
   { sablon: /^(stocuri|intrari|food[-_]?cost|inventar|gestiuni)/i, tab: 'stocuri' },
   { sablon: /^(ing|bt|brd|procredit|banca|banci|cash|casa|avansuri|lichidit)/i, tab: 'banci' },
   { sablon: /^(furnizori|restante|plati|payables)/i, tab: 'furnizori' },

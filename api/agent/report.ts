@@ -86,7 +86,10 @@ const Payload = z.object({
     status_light: light,
     body_md: z.string(),
     kpis: z.record(z.any()).default({}),
-    cards: z.array(Caseta).max(8).default([]),
+    // Raportul săptămânal are 7 subiecte × (grup + Astur + DR), plus cifrele
+    // pe locații, stocuri și furnizori. Limita de 8 era pentru raportul zilnic
+    // și ar fi respins tot raportul săptămânal, cu 400.
+    cards: z.array(Caseta).max(30).default([]),
     decisions: z.array(Intrebare).max(5).default([]),
   })
     .superRefine((r, ctx) => {

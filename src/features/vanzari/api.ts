@@ -119,7 +119,7 @@ const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFr
 function lei(v: number): string {
   const a = Math.abs(v)
   if (a >= 100_000) return `${nr0.format(Math.round(v / 1000))}k`
-  if (a >= 100) return `${nr1.format(v / 1000).replace(',0', '')}k`
+  if (a >= 1000) return `${nr1.format(v / 1000).replace(',0', '')}k`
   return nr0.format(Math.round(v))
 }
 

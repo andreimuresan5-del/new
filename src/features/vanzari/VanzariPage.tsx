@@ -28,8 +28,10 @@ const BANDA: Record<Severity, string> = {
 
 interface Sectiune {
   titlu: string
-  casete: { id: string; doarSaptamanal?: boolean }[]
-  delivery?: boolean
+  casete: { id: string; doarSaptamanal?: boolean; seAduna?: boolean }[]
+  // Casetele `delivery-<locație>` din raportul zilnic: întârzieri și timpi de
+  // pregătire, nu lei. Nu se adună și n-au ce căuta sub Săptămâna sau Luna.
+  problemeLivrare?: boolean
 }
 
 // Casetele marcate `doarSaptamanal` nu se scriu în raportul zilnic: prânz vs
@@ -53,8 +55,13 @@ const SECTIUNI: Sectiune[] = [
   },
   {
     titlu: 'Scurgeri',
-    casete: [{ id: 'vz-protocol' }],
-    delivery: true,
+    casete: [
+      { id: 'vz-protocol' },
+      // În lei, deci grupul se poate compune din locații când agentul n-a
+      // trimis rândul pe grup.
+      { id: 'vz-delivery-net', seAduna: true },
+    ],
+    problemeLivrare: true,
   },
 ]
 
@@ -207,25 +214,30 @@ export function VanzariPage() {
   const { zile, notaAnTrecut } = serieOptSaptamani(metrici, locatie)
   const tintaZi = tintaZilnica(tinte, locatie, azi())
 
-  // Delivery: o singură intrare în „Scurgeri", nu câte o casetă pe locație.
-  // Nu le adunăm decât dacă sunt în lei — procentele a două locații nu se
-  // adună, iar o sumă de procente ar arăta plauzibil și ar fi greșită.
-  const casteDelivery = (raport?.cards ?? [])
-    .filter((c) => c.id === 'delivery' || c.id.startsWith('delivery-'))
+  // Problemele de livrare din raportul zilnic (întârzieri, timpi) stau sub
+  // Scurgeri doar la „Ieri": sunt procente și minute, nu lei, deci nu se adună
+  // și n-au corespondent săptămânal.
+  const problemeLivrare = perioada !== 'ieri' ? [] : (raport?.cards ?? [])
+    .filter((c) => c.id === 'delivery' || /^delivery-/.test(c.id))
     .filter((c) => locatie === 'grup' || c.location_id == null || c.location_id === locatie)
-  const deliveryInLei = casteDelivery.length > 0 && casteDelivery.every((c) => c.unit === 'RON')
-  const deliveryNet: CasetaT | null = deliveryInLei
-    ? {
-      id: 'delivery-net',
-      title: 'Delivery net',
+
+  // Grupul unei casete în lei, compus din locații când lipsește rândul pe grup.
+  function adunatPeGrup(id: string): CasetaT | null {
+    const bucati = (raport?.cards ?? []).filter(
+      (c) => (c.id === `${id}-astur` || c.id === `${id}-dr`) && c.unit === 'RON',
+    )
+    if (bucati.length === 0) return null
+    return {
+      id,
+      title: bucati[0].title.replace(/\s*·?\s*(Astur|Drunken Rat|DR)\s*$/i, '').trim() || id,
       unit: 'RON',
-      value: casteDelivery.reduce((s, c) => s + c.value, 0),
-      light: casteDelivery.some((c) => c.light === 'red') ? 'red'
-        : casteDelivery.some((c) => c.light === 'yellow') ? 'yellow' : 'green',
-      verdict: casteDelivery.map((c) => `${c.title}: ${c.verdict}`).join(' · '),
-      details_md: casteDelivery.map((c) => `**${c.title}**\n\n${c.details_md ?? '—'}`).join('\n\n'),
+      value: bucati.reduce((s, c) => s + c.value, 0),
+      light: bucati.some((c) => c.light === 'red') ? 'red'
+        : bucati.some((c) => c.light === 'yellow') ? 'yellow' : 'green',
+      verdict: bucati.map((c) => `${c.title}: ${c.verdict}`).join(' · '),
+      details_md: bucati.map((c) => `**${c.title}**\n\n${c.details_md ?? '—'}`).join('\n\n'),
     }
-    : null
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
@@ -280,26 +292,24 @@ export function VanzariPage() {
           )}
 
           {SECTIUNI.map((s) => {
-            const randuri = s.casete.map(({ id, doarSaptamanal }) => {
+            const randuri = s.casete.map(({ id, doarSaptamanal, seAduna }) => {
               const gasit = casetaLocatiei(raport, id, locatie)
+              if (gasit && !(gasit.peGrup && locatie !== 'grup')) {
+                return <CasetaMica key={id} c={gasit.c} peGrup={false} />
+              }
+              if (seAduna && locatie === 'grup') {
+                const adunat = adunatPeGrup(id)
+                if (adunat) return <CasetaMica key={id} c={adunat} peGrup={false} />
+              }
               if (gasit) return <CasetaMica key={id} c={gasit.c} peGrup={gasit.peGrup} />
               if (perioada === 'ieri' && doarSaptamanal) {
                 return <Lipsa key={id} text="vine în raportul de luni" />
               }
               return <Lipsa key={id} text="fără date încă" />
             })
-            if (s.delivery) {
-              randuri.push(
-                deliveryNet
-                  ? <CasetaMica key="delivery-net" c={deliveryNet} peGrup={false} />
-                  : casteDelivery.length > 0
-                    ? <CasetaMica key="delivery-brut" c={casteDelivery[0]} peGrup={false} />
-                    : <Lipsa key="delivery" text="Delivery net: fără date încă" />,
-              )
-              if (!deliveryInLei && casteDelivery.length > 1) {
-                for (const c of casteDelivery.slice(1)) {
-                  randuri.push(<CasetaMica key={c.id} c={c} peGrup={false} />)
-                }
+            if (s.problemeLivrare) {
+              for (const c of problemeLivrare) {
+                randuri.push(<CasetaMica key={c.id} c={c} peGrup={false} />)
               }
             }
             return (

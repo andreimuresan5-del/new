@@ -7,62 +7,6 @@ Scris pe 5 decembrie 2026, după ce tabloul a fost pus pe picioare.
 
 ---
 
-## Tabul Vânzări: ce casetă unde ajunge
-
-Ecranul are două comutatoare — perioadă (Ieri · Săptămâna · Luna) și locație
-(Grup · Astur · DR) — iar **perioada alege raportul**, nu doar filtrează:
-
-| comutator | ce citește |
-|-----------|------------|
-| Ieri | ultimul raport `kind: daily` |
-| Săptămâna | ultimul raport `kind: weekly` |
-| Luna | nimic din rapoarte — se calculează din `revenue_net` zilnic |
-
-O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptămâna" și
-invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
-pe care n-o prinde nimeni.
-
-**Cifra mare** e caseta `grup`, `astur` sau `dr`, după locația aleasă. Clic pe
-ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
-`verdict` și `light` — toate se afișează.
-
-**Secțiunile** și casetele pe care le așteaptă:
-
-| secțiune | id-uri |
-|----------|--------|
-| De ce | `vz-canale`, `vz-volum-bon`, `vz-pranz-seara` |
-| Ce vindem | `vz-top-flop`, `vz-bar-bucatarie` |
-| Scurgeri | `vz-protocol`, plus casetele `delivery*` |
-
-`vz-pranz-seara`, `vz-top-flop` și `vz-bar-bucatarie` se așteaptă **doar în
-raportul săptămânal**: la „Ieri" aplicația scrie „vine în raportul de luni", nu
-un gol. Celelalte, lipsă, scriu „fără date încă" — niciodată 0.
-
-**Pe locație.** Când se alege Astur sau DR, aplicația caută caseta scrisă chiar
-pentru locația aia: același `id` cu `location_id` potrivit, sau `id` cu sufix
-(`vz-canale-astur`). Dacă nu găsește, arată caseta de grup și scrie sub ea
-„cifra e pe grup". **Nu citește cifre din `details_md`** — un tabel markdown
-parsat greșit dă un număr plauzibil și fals. Dacă vrei cifra pe locație,
-trimite caseta cu `location_id`.
-
-**Delivery.** Casetele `delivery*` nu mai apar separat: se adună într-una
-singură, „Delivery net", dar **numai dacă sunt în lei**. Procentele a două
-locații nu se adună, deci dacă `unit` e `pct` rămân afișate ca atare. Pentru o
-cifră netă pe grup, trimite-le în RON.
-
-**Graficul** de sub cifră: `revenue_net` pe zi, 8 săptămâni, locația aleasă,
-plus aceeași perioadă anul trecut (linie subțire) și ținta zilnică (punctată).
-Pe grup, linia de anul trecut dispare dacă anul trecut n-are aceleași locații —
-grupul de acum lângă Asturul de anul trecut ar arăta o dublare inexistentă.
-Ținta zilnică e `revenue_net_daily_breakeven` unde e scrisă pe locație, altfel
-ținta lunară ÷ zilele lunii; linia își poartă numele în legendă.
-
-**Luna** se calculează din `revenue_net` zilnic: de la 1 ale lunii până la
-ultima zi cu date, față de aceeași fereastră de calendar din luna trecută și
-din anul trecut, și față de ținta lunii pro-rata. Ținta pe grup, dacă nu e
-scrisă, e suma țintelor locațiilor — dar numai dacă le avem pe amândouă.
-
-
 ## 1. Ce e tabloul și ce rol ai
 
 `https://astur-cp.vercel.app` — tabloul firmei **Drunken Rat SRL**, pentru Andrei
@@ -183,8 +127,11 @@ Un singur POST pe rulare, cu tot. Corpul:
 
 ### `cards` — casetele raportului
 
-Aici se uită ei dimineața. Maxim 8, se afișează primele 6; ordinea în care le
-trimiți e ordinea în care apar, deci pune prima cifra care contează cel mai mult.
+Aici se uită ei dimineața. **Maxim 30** — raportul zilnic are 6–8, cel
+săptămânal până la 30 (7 subiecte × grup/Astur/DR, plus cifrele pe locații,
+stocuri și furnizori). Peste 30, tot raportul e respins cu 400. Unde casetele
+se afișează într-o grilă simplă se văd primele 6; ordinea în care le trimiți e
+ordinea în care apar, deci pune prima cifra care contează cel mai mult.
 
 ```json
 {
@@ -228,6 +175,71 @@ e eticheta, a doua valoarea, aliniată la dreapta:
 
 Despre `verdict`: „Vânzări 6.397 lei" nu e verdict, e aceeași cifră scrisă cu
 litere. „34 de clienți mai puțin în sală" e verdict — spune de unde vine minusul.
+
+### Unde ajunge fiecare casetă: tabul Vânzări
+
+Ecranul are două comutatoare — perioadă (Ieri · Săptămâna · Luna) și locație
+(Grup · Astur · DR) — iar **perioada alege raportul**, nu doar filtrează:
+
+| comutator | ce citește |
+|-----------|------------|
+| Ieri | ultimul raport `kind: daily` |
+| Săptămâna | ultimul raport `kind: weekly` |
+| Luna | nimic din rapoarte — se calculează din `revenue_net` zilnic |
+
+O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptămâna" și
+invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
+pe care n-o prinde nimeni.
+
+Raportul săptămânal poate avea până la **30 de casete** (`cards`) — limita
+endpointului. Peste 30, tot raportul e respins cu 400.
+
+**Cifra mare** e caseta `grup`, `astur` sau `dr`, după locația aleasă. Clic pe
+ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
+`verdict` și `light` — toate se afișează.
+
+**Secțiunile** și casetele pe care le așteaptă:
+
+| secțiune | id-uri |
+|----------|--------|
+| De ce | `vz-canale`, `vz-volum-bon`, `vz-pranz-seara` |
+| Ce vindem | `vz-top-flop`, `vz-bar-bucatarie` |
+| Scurgeri | `vz-protocol`, `vz-delivery-net` |
+
+`vz-pranz-seara`, `vz-top-flop` și `vz-bar-bucatarie` se așteaptă **doar în
+raportul săptămânal**: la „Ieri" aplicația scrie „vine în raportul de luni", nu
+un gol. Celelalte, lipsă, scriu „fără date încă" — niciodată 0.
+
+**Pe locație.** Fiecare subiect vine în trei casete: `vz-canale` (grup, fără
+`location_id`), `vz-canale-astur` (`location_id: 1`) și `vz-canale-dr`
+(`location_id: 2`). La fel pentru `vz-volum-bon`, `vz-pranz-seara`,
+`vz-top-flop`, `vz-bar-bucatarie`, `vz-protocol` și `vz-delivery-net`. Sufixul
+și `location_id` trebuie să fie amândouă.
+
+Dacă o locație lipsește, aplicația arată caseta de grup și scrie sub ea „cifra
+e pe grup". **Nu citește cifre din `details_md`** — un tabel markdown parsat
+greșit dă un număr plauzibil și fals.
+
+`vz-delivery-net` e în lei, deci dacă lipsește rândul pe grup se compune din
+`-astur` + `-dr`. Celelalte, fiind procente sau bucăți, nu se compun.
+
+**Problemele de livrare** (`delivery-astur`, `delivery-dr` din raportul zilnic:
+procente de întârziere, timpi de pregătire) rămân casete separate și apar
+**doar sub „Ieri"**. Nu se adună cu nimic și nu se amestecă cu
+`vz-delivery-net`, care e o sumă în lei.
+
+**Graficul** de sub cifră: `revenue_net` pe zi, 8 săptămâni, locația aleasă,
+plus aceeași perioadă anul trecut (linie subțire) și ținta zilnică (punctată).
+Pe grup, linia de anul trecut dispare dacă anul trecut n-are aceleași locații —
+grupul de acum lângă Asturul de anul trecut ar arăta o dublare inexistentă.
+Ținta zilnică e `revenue_net_daily_breakeven` unde e scrisă pe locație, altfel
+ținta lunară ÷ zilele lunii; linia își poartă numele în legendă.
+
+**Luna** se calculează din `revenue_net` zilnic: de la 1 ale lunii până la
+ultima zi cu date, față de aceeași fereastră de calendar din luna trecută și
+din anul trecut, și față de ținta lunii pro-rata. Ținta pe grup, dacă nu e
+scrisă, e suma țintelor locațiilor — dar numai dacă le avem pe amândouă.
+
 
 ### `decisions` — întrebările
 
