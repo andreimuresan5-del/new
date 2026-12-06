@@ -102,7 +102,7 @@ function Caseta({ c, deschis, comuta }: { c: CasetaT; deschis: boolean; comuta: 
   return (
     <li
       id={`caseta-${c.id}`}
-      className={`relative flex scroll-mt-24 flex-col overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
+      className={`relative flex min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-[14px] border bg-[var(--card)] transition-colors ${
         areDetalii ? 'border-[var(--linie)] hover:border-[var(--linie-tare)]' : 'border-[var(--linie)]'
       }`}
     >

@@ -431,6 +431,36 @@ agentul de break-even nu mai are nevoie să inventeze un raport gol ca să scrie
 cifrele. Dacă totuși trimiți un raport adhoc fără casete și fără `body_md`, el
 nu mai apare în lista din Rapoarte — nu e nimic de citit în el.
 
+### Pagina Bănci
+
+Casetele cu `tab: "banci"` (toate pe grup, `location_id: null`) intră deasupra
+tabloului de conturi, care rămâne dedesubt.
+
+| loc | de unde |
+|-----|---------|
+| tabelul de conturi | `banci-fonduri` — tabelul din `details_md`, afișat deschis |
+| cifra mare „Bani proprii" + bara liniei | `banci-fonduri` (valoare și verdict) + limita și suma trasă din Ținte |
+| graficul liniei, zi de zi | `credit_line_drawn`, cu vârfurile adnotate din `taxes_paid` |
+| intrări vs ieșiri pe săptămâni | tranzacțiile din tablou |
+| Plăți | `banci-taxe`, `banci-card`, `banci-de-clarificat` |
+
+`banci-linie` și `banci-flux` apar ca niște casete sub graficul lor, ca
+defalcările lor să rămână la un clic distanță.
+
+**Rândurile necunoscute se văd ca atare.** Într-un tabel, un rând în care
+jumătate din celule sunt `?` sau `—` se scrie gri — un cont nelegat nu trebuie
+să arate ca o măsurătoare. Scrie `?` acolo unde nu știi, nu 0.
+
+**Graficul de intrări și ieșiri** se calculează din tranzacții, nu din tabelul
+tău, dar dă aceleași cifre: tragerile și rambursările liniei se recunosc după
+numărul contului liniei din `cfo_credits.account_ref` (999919527325) și sunt
+scoase — pe perioada de acum, trași 171.038 și rambursați 195.058, exact cât
+scrii și tu. Banii aduși din BT și BRD rămân intrări, fiindcă acele conturi nu
+sunt legate.
+
+**`taxes_paid`** se scrie în ziua plății și devine eticheta vârfului de pe
+graficul liniei. `credit_line_drawn` se scrie zilnic, pe grup.
+
 ### `decisions` — întrebările
 
 Maxim 10, tăiate de la coadă peste limită. Apar sub casete, cu butoane Da / Nu.

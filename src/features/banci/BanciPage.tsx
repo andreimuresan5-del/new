@@ -20,6 +20,7 @@ import { FluxBani } from '../dashboard/FluxBani'
 import { useFluxZilnic } from '../dashboard/api'
 import { ultima, useMetrici } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
+import { RaportBanci } from './RaportBanci'
 import {
   BANCI, CULOARE_STARE, linieDeCredit, NUME_FEL, rataEInPericol, soldPropriu,
   stareaLegaturii, useCredite, useFonduriProprii, vechimeaSumeiTrase, type Credit,
@@ -195,7 +196,12 @@ export function BanciNivel1() {
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
       <Cap titlu="Bănci" fir={[{ nume: 'Bănci' }]} />
 
-      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <RaportBanci />
+
+      <h2 className="mt-7 text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+        Tabloul conturilor
+      </h2>
+      <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Caseta
           titlu="Bănci"
           to="/banca/conturi"

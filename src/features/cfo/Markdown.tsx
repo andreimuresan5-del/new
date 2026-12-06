@@ -42,30 +42,40 @@ function Tabel({ randuri }: { randuri: string[] }) {
             <tr>
               {celule(cap).map((c, i) => (
                 <th key={i} className="border-b border-[var(--linie)] px-2 py-1.5 text-left font-medium text-[var(--text-2)]">
-                  {c}
+                  {/* Și antetul poate fi îngroșat: „**Bani proprii**" apărea cu
+                      stelele în pagină. */}
+                  {inline(c, i)}
                 </th>
               ))}
             </tr>
           </thead>
         )}
         <tbody>
-          {corp.map((r, ri) => (
-            <tr key={ri}>
-              {celule(r).map((c, ci) => {
+          {corp.map((r, ri) => {
+            const cl = celule(r)
+            // Un rând în care jumătate din celule sunt „?" sau „—" e un rând
+            // despre care nu știm nimic — un cont nelegat, de pildă. Scris în
+            // aceeași culoare cu restul, s-ar citi ca o măsurătoare.
+            const goale = cl.filter((c) => c === '?' || c === '—' || c === '-').length
+            const necunoscut = coloane > 2 && goale >= Math.ceil(coloane / 2)
+            return (
+            <tr key={ri} className={necunoscut ? 'text-[var(--text-3)]' : ''}>
+              {cl.map((c, ci) => {
                 const laDreapta = capGol && ci === coloane - 1 && coloane > 1
                 return (
                   <td
                     key={ci}
-                    className={`border-b border-[var(--linie)] px-2 py-1.5 align-top text-[var(--text-2)] ${
-                      laDreapta ? 'cifre text-right whitespace-nowrap' : ''
-                    }`}
+                    className={`border-b border-[var(--linie)] px-2 py-1.5 align-top ${
+                      necunoscut ? '' : 'text-[var(--text-2)]'
+                    } ${laDreapta ? 'cifre text-right whitespace-nowrap' : ''}`}
                   >
                     {inline(c, ci)}
                   </td>
                 )
               })}
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
     </div>

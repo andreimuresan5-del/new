@@ -142,7 +142,7 @@ export function CasetaMica({ c, peGrup }: { c: CasetaT; peGrup: boolean }) {
     </>
   )
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)]">
+    <li className="relative flex min-w-0 flex-col overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)]">
       <span aria-hidden className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r" style={{ background: BANDA[c.light] }} />
       {areDetalii ? (
         <button type="button" onClick={() => setDeschis(!deschis)} aria-expanded={deschis}

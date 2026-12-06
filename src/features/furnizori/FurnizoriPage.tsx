@@ -29,7 +29,7 @@ function CasetaIntinsa({ x, titlu }: { x: CasetaCuRaport | null; titlu: string }
   }
   const c = x.c
   return (
-    <div className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
+    <div className="min-w-0 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-[13px] text-[var(--text-2)]">{c.title}</p>
         <p className="cifre text-sm font-semibold">
