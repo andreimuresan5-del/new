@@ -363,6 +363,17 @@ async function aplicaReguli() {
   }
 }
 
+// Transferurile între conturile firmei se marchează la import, după conturile
+// pe care le avem ATUNCI. Când se leagă o bancă nouă, tranzacțiile deja
+// importate rămân marcate greșit — o mutare BT → ING din noiembrie a fost
+// văzută ca încasare, fiindcă pe atunci BT nu era contul nostru. Se re-citesc
+// după fiecare sincronizare, deci legarea unei bănci repară și trecutul.
+async function remarcheazaTransferurile() {
+  const { data, error } = await admin.rpc("marcheaza_transferuri_interne");
+  if (error) console.error(`Re-marcarea transferurilor a picat: ${error.message}`);
+  else if (data) console.log(`Transferuri interne re-marcate: ${data}`);
+}
+
 // ---------------------------------------------------------------- intrare
 
 Deno.serve(async (req) => {
@@ -384,6 +395,7 @@ Deno.serve(async (req) => {
     const { detached, emptied } = await syncSolduri();
     const imported = await importaTranzactii();
     await aplicaReguli();
+    await remarcheazaTransferurile();
 
     // Băncile rămase fără conturi legate nu mai pot fi sincronizate: se raportează
     // ca problemă, nu ca succes, altfel soldurile îngheață fără să spună nimeni.

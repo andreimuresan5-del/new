@@ -117,9 +117,13 @@ export function RaportBanci() {
           Din tranzacțiile din tablou. Tragerile și rambursările liniei sunt scoase — banii din
           linie nu sunt o încasare, iar rambursarea nu e o cheltuială
           {d.flux.trase > 0 && `: trași ${nr0.format(Math.round(d.flux.trase))}, rambursați ${nr0.format(Math.round(d.flux.rambursate))} lei în perioada asta`}.
-          {' '}Banii aduși din BT și BRD apar ca intrări: conturile alea nu sunt încă legate,
-          deci pentru tablou vin din afară. Defalcarea pe surse și pe destinații e în caseta de
-          mai jos.
+          {d.flux.transferuriCuCapatNevazut > 0 && (
+            <> Banii mutați din alte conturi ale firmei apar ca intrări
+            ({d.flux.transferuriCuCapatNevazut} {d.flux.transferuriCuCapatNevazut === 1 ? 'transfer' : 'transferuri'}):
+            conturile de unde vin nu sunt încă legate, deci încasările care i-au produs nu se
+            văd nicăieri. Când se leagă, ies din grafic pe amândouă părțile.</>
+          )}
+          {' '}Defalcarea pe surse și pe destinații e în caseta de mai jos.
         </p>
         {d.casetaFlux && (
           <ul className="mt-3">

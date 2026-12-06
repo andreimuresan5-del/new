@@ -455,8 +455,20 @@ să arate ca o măsurătoare. Scrie `?` acolo unde nu știi, nu 0.
 tău, dar dă aceleași cifre: tragerile și rambursările liniei se recunosc după
 numărul contului liniei din `cfo_credits.account_ref` (999919527325) și sunt
 scoase — pe perioada de acum, trași 171.038 și rambursați 195.058, exact cât
-scrii și tu. Banii aduși din BT și BRD rămân intrări, fiindcă acele conturi nu
-sunt legate.
+scrii și tu.
+
+**Transferurile între conturile firmei** sunt marcate `is_internal`: după
+IBAN-ul altui cont al nostru din textul plății, sau după ordonatorul „DRUNKEN
+RAT SRL" (căutat doar în contraparte — într-un text liber ar scoate din grafic
+și încasări adevărate). Marcarea se re-face după fiecare sincronizare, deci
+legarea unei bănci repară și trecutul.
+
+Un transfer iese din grafic doar dacă îi VEDEM amândouă capetele. Cât timp BT
+și BRD nu sunt legate, banii mutați de acolo în ING rămân intrări — încasările
+care i-au produs nu se văd nicăieri — iar sub grafic scrie câte sunt și de ce.
+În ziua în care BT și BRD se leagă, capătul devine cunoscut, transferurile ies
+pe amândouă părțile, intrările reale devin decontările de card din BT/BRD plus
+Wolt, Glovo și numerarul depus, iar nota dispare singură.
 
 **`taxes_paid`** se scrie în ziua plății și devine eticheta vârfului de pe
 graficul liniei. `credit_line_drawn` se scrie zilnic, pe grup.

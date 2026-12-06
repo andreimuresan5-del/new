@@ -70,6 +70,19 @@ export interface Flux {
   saptamani: SaptamanaFlux[]
   trase: number
   rambursate: number
+  // Transferuri între conturile firmei al căror CELĂLALT capăt nu e în tablou:
+  // banii veniți din BT și BRD, cât timp băncile alea nu sunt legate. Pentru
+  // tablou ei chiar intră, fiindcă încasările care i-au produs nu se văd
+  // nicăieri. Când BT și BRD se leagă, capătul devine cunoscut, transferul
+  // iese din grafic pe amândouă părțile, iar numărul ăsta ajunge la zero.
+  transferuriCuCapatNevazut: number
+}
+
+// IBAN-urile din textul unei plăți. Sunt singurul fel în care se vede celălalt
+// capăt al unui transfer intern — contraparte nu se păstrează la import, tocmai
+// fiindcă e contul nostru.
+function ibanuriDinText(text: string): string[] {
+  return text.toUpperCase().replace(/\s/g, '').match(/RO\d{2}[A-Z0-9]{10,26}/g) ?? []
 }
 
 type TranzactieFlux = {
@@ -86,14 +99,24 @@ function eMiscareDeLinie(t: TranzactieFlux, refLinie: string | null): boolean {
 }
 
 export function fluxPeSaptamani(
-  tranzactii: TranzactieFlux[], refLinie: string | null = null,
+  tranzactii: TranzactieFlux[], refLinie: string | null = null, ibanuriProprii: string[] = [],
 ): Flux {
   const peSaptamana = new Map<string, SaptamanaFlux>()
+  const aleNoastre = new Set(ibanuriProprii.map((i) => i.toUpperCase().replace(/\s/g, '')))
   let trase = 0
   let rambursate = 0
+  let transferuriCuCapatNevazut = 0
   for (const t of tranzactii) {
-    // Mutarea banilor între conturile firmei nu e nici încasare, nici plată.
-    if (t.is_internal) continue
+    if (t.is_internal) {
+      // Mutarea banilor între două conturi pe care le VEDEM amândouă nu e nici
+      // încasare, nici plată: ar apărea de două ori, o dată pe fiecare cont.
+      const capete = ibanuriDinText(`${t.description ?? ''} ${t.counterparty ?? ''}`)
+      const celalaltEVazut = capete.length > 0 && capete.some((i) => aleNoastre.has(i))
+      if (celalaltEVazut) continue
+      // Celălalt capăt nu e în tablou: banii chiar intră de undeva din afara a
+      // ce vedem. Rămân în grafic, și se numără ca să se poată spune de ce.
+      transferuriCuCapatNevazut += 1
+    }
     if (eMiscareDeLinie(t, refLinie)) {
       // Banii din linie nu sunt o încasare, iar rambursarea nu e o cheltuială:
       // numărate la un loc cu restul, ar dubla și intrările, și ieșirile.
@@ -115,6 +138,7 @@ export function fluxPeSaptamani(
     saptamani: [...peSaptamana.values()].sort((a, b) => (a.luni < b.luni ? -1 : 1)),
     trase,
     rambursate,
+    transferuriCuCapatNevazut,
   }
 }
 
@@ -137,7 +161,11 @@ export function useRaportBanci(zile = 56) {
     const toate = rapoarte.data ?? []
     const de_la = new Date(Date.now() - zile * 86_400_000).toISOString().slice(0, 10)
     const linia = linieDeCredit((credite.data ?? []).filter((c) => c.bank === 'ING'))
-    const flux = fluxPeSaptamani(tranzactii.data ?? [], linia?.account_ref ?? null)
+    const flux = fluxPeSaptamani(
+      tranzactii.data ?? [],
+      linia?.account_ref ?? null,
+      (conturi.data ?? []).map((a) => a.iban).filter((i): i is string => !!i),
+    )
     return {
       linia,
       fonduri: ceaMaiNoua(toate, 'banci-fonduri'),
@@ -151,5 +179,5 @@ export function useRaportBanci(zile = 56) {
       seIncarca: rapoarte.isLoading || metrici.isLoading || credite.isLoading,
     }
   }, [rapoarte.data, rapoarte.isLoading, metrici.data, metrici.isLoading,
-      credite.data, credite.isLoading, tranzactii.data, zile])
+      credite.data, credite.isLoading, conturi.data, tranzactii.data, zile])
 }
