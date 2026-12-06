@@ -241,6 +241,51 @@ din anul trecut, și față de ținta lunii pro-rata. Ținta pe grup, dacă nu e
 scrisă, e suma țintelor locațiilor — dar numai dacă le avem pe amândouă.
 
 
+### Pagina Meniul zilei
+
+Aceeași formă ca la Vânzări: perioadă (Săptămâna · Luna) și locație
+(Grup · Astur · DR), amândouă în adresă.
+
+| comutator | ce citește |
+|-----------|------------|
+| Săptămâna | ultimul raport de meniul zilei |
+| Luna | `mz_count`, `mz_revenue`, `mz_profit`, `mz_margin` pe zilele lucrătoare |
+
+**Raportul** e `kind: adhoc`, cu `headline` care începe cu „Meniul zilei:".
+Pagina îl recunoaște după caseta **`mz-total`** — asta e ce deosebește formatul
+nou de cel vechi. Rapoartele vechi (`mz-grup`, `mz-astur`, `mz-dr`,
+`mz-feluri-slabe`) rămân întregi în Rapoarte și nu se mai citesc aici: cifrele
+lor înseamnă altceva, iar pagina ar arăta un număr plauzibil din alt calcul.
+
+**Casetele**, toate cu `tab: "meniul-zilei"`:
+
+| loc | id-uri |
+|-----|--------|
+| cifra mare | `mz-total`, `mz-total-astur`, `mz-total-dr` |
+| Bani | `mz-profit` (+ `-astur`, `-dr`) |
+| Zile | `mz-zile` (+ `-astur`, `-dr`) |
+| Feluri | `mz-feluri` (+ `-astur`, `-dr`) |
+| Din partea casei | `mz-din-partea-casei` (+ `-astur`, `-dr`) |
+
+Sufixul și `location_id` merg împreună, ca la Vânzări. Fără varianta pe
+locație, se arată caseta de grup marcată „cifra e pe grup".
+
+**Întrebările** din `decisions` care au `card_id` început cu `mz-` apar sub
+grilă, cu Da/Nu. Celelalte rămân în Decizii.
+
+**Cifrele zilnice** pentru „Luna" și pentru grafic: `mz_count` (porții,
+`count`), `mz_revenue` și `mz_profit` (RON), `mz_margin` (pct). Pe locații, cu
+`location_id`. Luna compară zilele lucrătoare scurse cu primele atâtea zile
+lucrătoare ale lunii trecute — nu aceleași date de calendar, fiindcă 1
+decembrie e luni și 1 noiembrie duminică.
+
+**Graficul** arată porțiile pe luni–vineri, săptămâna asta lângă cea trecută,
+iar marja dedesubt, pe aceleași coloane. Nu pe aceeași axă: o a doua axă se
+scalează singură, iar locul unde linia taie barele ar fi ales de scară, nu de
+date. Sărbătorile legale sunt scrise sub ziua lor, cu dată, și se calculează
+(inclusiv Paștele ortodox), nu sunt o listă bătută în cod.
+
+
 ### `decisions` — întrebările
 
 Maxim 5. Apar sub casete, cu butoane Da / Nu.
@@ -353,6 +398,7 @@ Rândul tău pe grup are mereu prioritate; ce urmează e doar plasa de siguranț
 | procente (prime cost, food cost, delivery share, cumpărări/vânzări, EBITDA %, marjă) | **medie ponderată cu vânzările** locației |
 | `revenue_yoy_pct` | **Σ vânzări acum / Σ vânzări an trecut − 1** — ponderat cu ANUL TRECUT, din `revenue_week` |
 | `guests_yoy_pct` | la fel, din `orders_week` (clienți = bonuri plătite) |
+| `mz_margin` | ponderat cu `mz_revenue` — adică Σ profit / Σ venit |
 | `avg_check` | Σ vânzări / Σ comenzi |
 | `revenue_per_labour_hour` | Σ vânzări / Σ ore, orele deduse din rata fiecărei locații |
 | săptămâni și zile de acoperire (`cash_runway_*`, `runway_days`, `stock_days`) | **nu se compun din locații** — doar ce trimiți tu pe grup |

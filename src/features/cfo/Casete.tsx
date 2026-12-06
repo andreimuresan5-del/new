@@ -230,7 +230,7 @@ function Rand({
   )
 }
 
-function DeDecis({
+export function DeDecis({
   reportId, intrebari, deschideCaseta,
 }: {
   reportId: string; intrebari: Intrebare[]; deschideCaseta: (id: string) => void

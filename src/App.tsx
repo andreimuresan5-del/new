@@ -15,6 +15,7 @@ import { TintePage } from './features/metrici/TintePage'
 import { IndicatorPage } from './features/metrici/IndicatorPage'
 import { RegistruPage } from './features/trezorerie/RegistruPage'
 import { VanzariPage } from './features/vanzari/VanzariPage'
+import { MeniulZileiPage } from './features/meniulzilei/MeniulZileiPage'
 import { TabPage } from './features/taburi/TabPage'
 
 function Home() {
@@ -56,16 +57,7 @@ function App() {
           {/* Banii și cifrele: numai administratorii. */}
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
             <Route path="/vanzari" element={<VanzariPage />} />
-            <Route
-              path="/meniul-zilei"
-              element={
-                <TabPage
-                  tab="meniul-zilei"
-                  titlu="Meniul zilei"
-                  descriere="Ce s-a vândut din meniul zilei, și ce rămâne."
-                />
-              }
-            />
+            <Route path="/meniul-zilei" element={<MeniulZileiPage />} />
             <Route
               path="/stocuri"
               element={

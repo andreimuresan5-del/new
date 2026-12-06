@@ -6,7 +6,8 @@
 // De-aceea perioada alege RAPORTUL, nu doar filtrează casetele.
 
 import { useMemo } from 'react'
-import type { Caseta, Report, Severity, Unitate } from '../cfo/api'
+import type { Caseta, Report, Severity } from '../cfo/api'
+import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
 import { perioada as perioadaScrisa } from '../cfo/ui'
 import {
@@ -33,20 +34,7 @@ export function numeLocatie(l: AlegereLocatie): string {
   return l === 'grup' ? 'grup' : l === 1 ? 'Astur' : 'Drunken Rat'
 }
 
-// Caseta „cifrei mari", fie luată dintr-un raport, fie calculată de noi pentru
-// Luna. `light` poate lipsi: fără țintă, nu avem de unde ști dacă e bine.
-export interface CifraMare {
-  value: number | null
-  unit: Unitate
-  delta_abs: number | null
-  delta_pct: number | null
-  delta_label: string | null
-  verdict: string
-  light: Severity | null
-  details_md?: string
-  // De unde vine, scris sub cifră. Perioada nu se deduce din ce scrie agentul.
-  sursa: string
-}
+export type { CifraMare } from '../cfo/bucati'
 
 // ---------- rapoartele perioadei ----------
 

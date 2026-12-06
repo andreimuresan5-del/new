@@ -17,6 +17,7 @@ const ICOANE: Record<string, string> = {
   marketing: 'M4 10v4h3l5 4V6l-5 4ZM16 9a4 4 0 0 1 0 6',
   reguli: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
   tinte: 'M12 3v3m0 12v3M3 12h3m12 0h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z',
+  meniulzilei: 'M5 4v7a3 3 0 0 0 6 0V4M8 11v9M18 4c-1.5 1.5-2 3-2 5v3h3V4Zm1 8v8',
 }
 
 function Icoana({ nume, clasa = 'h-[18px] w-[18px]' }: { nume: string; clasa?: string }) {
@@ -34,8 +35,9 @@ interface Intrare { to: string; nume: string; scurt?: string; icoana: string; ex
 const SUS: Intrare[] = [
   { to: '/', nume: 'Acasă', icoana: 'acasa', exact: true },
   { to: '/vanzari', nume: 'Vânzări', icoana: 'vanzari' },
+  { to: '/meniul-zilei', nume: 'Meniul zilei', icoana: 'meniulzilei' },
   { to: '/stocuri', nume: 'Stocuri', icoana: 'stocuri' },
-  { to: '/banca', nume: 'Bănci & cash', icoana: 'banca' },
+  { to: '/banca', nume: 'Bănci', icoana: 'banca' },
   { to: '/furnizori', nume: 'Furnizori', icoana: 'furnizori' },
   { to: '/rapoarte', nume: 'Rapoarte', icoana: 'rapoarte' },
   { to: '/decizii', nume: 'Decizii', icoana: 'decizii' },
@@ -52,6 +54,7 @@ const JOS: Intrare[] = [
 ]
 
 export const SUB_MAI_MULT: Intrare[] = [
+  { to: '/meniul-zilei', nume: 'Meniul zilei', icoana: 'meniulzilei' },
   { to: '/stocuri', nume: 'Stocuri', icoana: 'stocuri' },
   { to: '/furnizori', nume: 'Furnizori', icoana: 'furnizori' },
   { to: '/rapoarte', nume: 'Rapoarte', icoana: 'rapoarte' },

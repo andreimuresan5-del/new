@@ -123,6 +123,10 @@ const AGREGARE: Record<string, Agregare> = {
   consumables_pct: { fel: 'pondere', cu: 'revenue_net' },
   margin: { fel: 'pondere', cu: 'revenue_net' },
 
+  // Marja meniului zilei pe grup = Σ profit / Σ venit. Ponderată cu venitul dă
+  // exact asta; media simplă a două marje ar da altceva.
+  mz_margin: { fel: 'pondere', cu: 'mz_revenue' },
+
   // Creșterea față de anul trecut se ponderează cu ANUL TRECUT, nu cu acum.
   // Astur 4k→6k (+50%) și Drunken Rat 14k→12k (−14%) fac 18k față de 18k, adică
   // 0%. Ponderat cu vânzările de acum ar ieși +7% — o creștere care nu există.
