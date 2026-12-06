@@ -86,11 +86,13 @@ const Payload = z.object({
     status_light: light,
     body_md: z.string(),
     kpis: z.record(z.any()).default({}),
-    // Raportul săptămânal are acum ~34 de casete: Vânzări 23, Stocuri 9,
-    // Furnizori 1. Limita de 8 era pentru raportul zilnic și ar fi respins tot
-    // raportul săptămânal, cu 400.
-    cards: z.array(Caseta).max(40).default([]),
-    decisions: z.array(Intrebare).max(5).default([]),
+    // Limitele nu mai resping raportul: ce trece peste se TAIE, iar răspunsul
+    // spune câte au căzut. O limită depășită respingea tot raportul cu 400 —
+    // și cu el metricii, alertele și planul, care erau în regulă. Mai bine 60
+    // de casete din 61 decât niciuna. Plafonul de aici rămâne ca să nu intre
+    // un payload absurd în memorie.
+    cards: z.array(Caseta).max(500).default([]),
+    decisions: z.array(Intrebare).max(200).default([]),
   })
     .superRefine((r, ctx) => {
       const vazute = new Set<string>()
@@ -158,7 +160,7 @@ const Payload = z.object({
     owner: z.string().optional(),
     due_date: date.nullable().optional(),
     decision_needed: z.string().max(200),
-  })).max(5).default([]),
+  })).max(200).default([]),
   treasury_entries: z.array(MiscareTrezorerie).max(500).default([]),
   outcomes: z.array(z.object({
     recommendation_id: z.string().uuid(),
@@ -188,6 +190,19 @@ export default async function handler(req: Req, res: Res) {
     return
   }
   const p = parsed.data
+
+  // Câte încap. Ce trece peste se taie de la coadă — agentul pune primele
+  // cifrele care contează cel mai mult, deci coada e partea de care se poate
+  // renunța. Ce s-a tăiat se scrie în răspuns, ca să nu dispară în tăcere.
+  const LIMITE = { cards: 60, decisions: 10, recommendations: 10 } as const
+  const taiate = {
+    cards: Math.max(p.report.cards.length - LIMITE.cards, 0),
+    decisions: Math.max(p.report.decisions.length - LIMITE.decisions, 0),
+    recommendations: Math.max(p.recommendations.length - LIMITE.recommendations, 0),
+  }
+  p.report.cards = p.report.cards.slice(0, LIMITE.cards)
+  p.report.decisions = p.report.decisions.slice(0, LIMITE.decisions)
+  p.recommendations = p.recommendations.slice(0, LIMITE.recommendations)
 
   // 1. Rularea (audit), inclusiv ce n-a putut citi
   const { data: run, error: runErr } = await db.from('cfo_runs').insert({
@@ -289,6 +304,13 @@ export default async function handler(req: Req, res: Res) {
       .in('status', ['approved', 'in_progress'])
   }
 
+  // Tăierea ajunge și în `warnings`, nu doar în `saved`: acolo se uită
+  // agentul când ceva n-a mers, iar o casetă lipsă fără niciun semn e exact
+  // felul de pierdere care trece neobservată o săptămână.
+  for (const [ce, n] of Object.entries(taiate)) {
+    if (n > 0) probleme.push(`${ce}: ${n} tăiate peste limita de ${LIMITE[ce as keyof typeof LIMITE]}`)
+  }
+
   // Răspunsul spune CE s-a salvat, nu doar că a mers. Agentul își poate
   // verifica singur rularea, fără să ne întrebe pe noi ce e în bază.
   res.status(200).json({
@@ -296,6 +318,8 @@ export default async function handler(req: Req, res: Res) {
     run_id,
     saved: {
       report: 1,
+      cards: p.report.cards.length,
+      decisions: p.report.decisions.length,
       metrics: metriciScrise,
       metrics_rejected: metriciRespinse,
       treasury_entries: trezorerieScrise,
@@ -303,6 +327,8 @@ export default async function handler(req: Req, res: Res) {
       alerts: p.alerts.length,
       recommendations: p.recommendations.length,
       outcomes: p.outcomes.length,
+      // Ce n-a încăput. Zero peste tot înseamnă că a intrat tot.
+      truncated: taiate,
     },
     ...(probleme.length ? { warnings: probleme } : {}),
   })

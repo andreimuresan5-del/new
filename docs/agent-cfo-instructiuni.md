@@ -127,9 +127,9 @@ Un singur POST pe rulare, cu tot. Corpul:
 
 ### `cards` — casetele raportului
 
-Aici se uită ei dimineața. **Maxim 40** — raportul zilnic are 6–8, cel
-săptămânal ~34 (Vânzări 23, Stocuri 9, Furnizori 1). Peste 40, tot raportul e
-respins cu 400. Unde casetele
+Aici se uită ei dimineața. **Maxim 60.** Ce trece peste **se taie de la
+coadă**, nu mai respinge raportul: pune primele cifrele care contează cel mai
+mult. Ce s-a tăiat apare în răspuns, în `saved.truncated` și în `warnings`. Unde casetele
 se afișează într-o grilă simplă se văd primele 6; ordinea în care le trimiți e
 ordinea în care apar, deci pune prima cifra care contează cel mai mult.
 
@@ -191,8 +191,9 @@ O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptăm
 invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
 pe care n-o prinde nimeni.
 
-Raportul săptămânal poate avea până la **40 de casete** (`cards`) — limita
-endpointului. Peste 40, tot raportul e respins cu 400.
+Raportul săptămânal poate avea până la **60 de casete** (`cards`). Ce trece
+peste se taie de la coadă — raportul nu mai e respins — și tăierea se vede în
+`saved.truncated`.
 
 **Cifra mare** e caseta `grup`, `astur` sau `dr`, după locația aleasă. Clic pe
 ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
@@ -384,7 +385,7 @@ sub „nota agentului".
 
 ### `decisions` — întrebările
 
-Maxim 5. Apar sub casete, cu butoane Da / Nu.
+Maxim 10, tăiate de la coadă peste limită. Apar sub casete, cu butoane Da / Nu.
 
 ```json
 {
@@ -592,7 +593,7 @@ O cheie care conține ora rulării face ca aceeași alertă să apară de 30 de 
 
 `red` doar când cineva trebuie să facă ceva în aceeași zi.
 
-### `recommendations[]` — maxim 5
+### `recommendations[]` — maxim 10
 
 ```json
 {
