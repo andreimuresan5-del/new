@@ -7,6 +7,62 @@ Scris pe 5 decembrie 2026, după ce tabloul a fost pus pe picioare.
 
 ---
 
+## Tabul Vânzări: ce casetă unde ajunge
+
+Ecranul are două comutatoare — perioadă (Ieri · Săptămâna · Luna) și locație
+(Grup · Astur · DR) — iar **perioada alege raportul**, nu doar filtrează:
+
+| comutator | ce citește |
+|-----------|------------|
+| Ieri | ultimul raport `kind: daily` |
+| Săptămâna | ultimul raport `kind: weekly` |
+| Luna | nimic din rapoarte — se calculează din `revenue_net` zilnic |
+
+O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptămâna" și
+invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
+pe care n-o prinde nimeni.
+
+**Cifra mare** e caseta `grup`, `astur` sau `dr`, după locația aleasă. Clic pe
+ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
+`verdict` și `light` — toate se afișează.
+
+**Secțiunile** și casetele pe care le așteaptă:
+
+| secțiune | id-uri |
+|----------|--------|
+| De ce | `vz-canale`, `vz-volum-bon`, `vz-pranz-seara` |
+| Ce vindem | `vz-top-flop`, `vz-bar-bucatarie` |
+| Scurgeri | `vz-protocol`, plus casetele `delivery*` |
+
+`vz-pranz-seara`, `vz-top-flop` și `vz-bar-bucatarie` se așteaptă **doar în
+raportul săptămânal**: la „Ieri" aplicația scrie „vine în raportul de luni", nu
+un gol. Celelalte, lipsă, scriu „fără date încă" — niciodată 0.
+
+**Pe locație.** Când se alege Astur sau DR, aplicația caută caseta scrisă chiar
+pentru locația aia: același `id` cu `location_id` potrivit, sau `id` cu sufix
+(`vz-canale-astur`). Dacă nu găsește, arată caseta de grup și scrie sub ea
+„cifra e pe grup". **Nu citește cifre din `details_md`** — un tabel markdown
+parsat greșit dă un număr plauzibil și fals. Dacă vrei cifra pe locație,
+trimite caseta cu `location_id`.
+
+**Delivery.** Casetele `delivery*` nu mai apar separat: se adună într-una
+singură, „Delivery net", dar **numai dacă sunt în lei**. Procentele a două
+locații nu se adună, deci dacă `unit` e `pct` rămân afișate ca atare. Pentru o
+cifră netă pe grup, trimite-le în RON.
+
+**Graficul** de sub cifră: `revenue_net` pe zi, 8 săptămâni, locația aleasă,
+plus aceeași perioadă anul trecut (linie subțire) și ținta zilnică (punctată).
+Pe grup, linia de anul trecut dispare dacă anul trecut n-are aceleași locații —
+grupul de acum lângă Asturul de anul trecut ar arăta o dublare inexistentă.
+Ținta zilnică e `revenue_net_daily_breakeven` unde e scrisă pe locație, altfel
+ținta lunară ÷ zilele lunii; linia își poartă numele în legendă.
+
+**Luna** se calculează din `revenue_net` zilnic: de la 1 ale lunii până la
+ultima zi cu date, față de aceeași fereastră de calendar din luna trecută și
+din anul trecut, și față de ținta lunii pro-rata. Ținta pe grup, dacă nu e
+scrisă, e suma țintelor locațiilor — dar numai dacă le avem pe amândouă.
+
+
 ## 1. Ce e tabloul și ce rol ai
 
 `https://astur-cp.vercel.app` — tabloul firmei **Drunken Rat SRL**, pentru Andrei
@@ -283,8 +339,8 @@ Rândul tău pe grup are mereu prioritate; ce urmează e doar plasa de siguranț
 |-----|-----|
 | lei, bucăți | se adună |
 | procente (prime cost, food cost, delivery share, cumpărări/vânzări, EBITDA %, marjă) | **medie ponderată cu vânzările** locației |
-| `revenue_yoy_pct` | **Σ vânzări acum / Σ vânzări an trecut − 1** — ponderat cu ANUL TRECUT |
-| `guests_yoy_pct` | la fel, cu `covers` de anul trecut |
+| `revenue_yoy_pct` | **Σ vânzări acum / Σ vânzări an trecut − 1** — ponderat cu ANUL TRECUT, din `revenue_week` |
+| `guests_yoy_pct` | la fel, din `orders_week` (clienți = bonuri plătite) |
 | `avg_check` | Σ vânzări / Σ comenzi |
 | `revenue_per_labour_hour` | Σ vânzări / Σ ore, orele deduse din rata fiecărei locații |
 | săptămâni și zile de acoperire (`cash_runway_*`, `runway_days`, `stock_days`) | **nu se compun din locații** — doar ce trimiți tu pe grup |
@@ -301,11 +357,19 @@ plus 150 de la Drunken Rat adunate. De-aceea regula e scrisă aici.
 Astur crește de la 4k la 6k (+50%), Drunken Rat scade de la 14k la 12k (−14%):
 grupul face 18k față de 18k, adică **0%**. Ponderat cu vânzările de acum ar
 ieși +7%, o creștere care nu există. Baza de anul trecut o deduce aplicația din
-cifra de acum și din procentul tău, `acum / (1 + pct/100)`; de-aceea, dacă
-trimiți `revenue_yoy_pct` pe o locație, trimite și `revenue_net`-ul ei în
-aceeași zi (și `covers` lângă `guests_yoy_pct`). Fără ele, grupul scrie „fără
-date încă". Dacă o locație n-are an trecut, trimite tu rândul pe grup sau
-niciunul — nu îl compunem din ce avem.
+cifra de acum și din procentul tău, `acum / (1 + pct/100)`.
+
+Ponderea e **săptămânală**, fiindcă rândul yoy e săptămânal (ziua = duminica):
+`revenue_week` pentru `revenue_yoy_pct`, `orders_week` pentru `guests_yoy_pct`,
+aceeași locație, aceeași zi. `revenue_net` din acea zi ar fi vânzarea de
+duminică, nu a săptămânii — de-aceea nu se folosește. Dacă ponderea lipsește la
+o locație, grupul scrie „fără date încă"; nu se amestecă două baze. (Dacă
+trimiți vreodată un yoy zilnic, ponderea lui e `revenue_net`, respectiv
+`orders`, din aceeași zi.)
+
+**Rândul tău pe grup, calculat din sume, rămâne prioritar** — asta e calea
+bună; ce scrie aici e doar plasa de siguranță. Dacă o locație n-are an trecut,
+trimite rândul pe grup sau niciunul.
 
 **Metrici noi acceptați:** `own_funds` și `credit_line_drawn` (RON),
 `cash_runway_line_weeks` (`weeks`).

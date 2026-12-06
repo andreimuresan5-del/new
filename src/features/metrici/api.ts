@@ -104,7 +104,7 @@ export function inceputDeLuna(zi: string): string { return `${zi.slice(0, 7)}-01
 type Agregare =
   | { fel: 'suma' }
   | { fel: 'pondere'; cu: string }
-  | { fel: 'yoy'; cu: string }
+  | { fel: 'yoy'; cu: string[] }
   | { fel: 'raport'; sus: string; jos: string }
   | { fel: 'pe_ore' }
   | { fel: 'doar_grup' }
@@ -126,8 +126,15 @@ const AGREGARE: Record<string, Agregare> = {
   // Creșterea față de anul trecut se ponderează cu ANUL TRECUT, nu cu acum.
   // Astur 4k→6k (+50%) și Drunken Rat 14k→12k (−14%) fac 18k față de 18k, adică
   // 0%. Ponderat cu vânzările de acum ar ieși +7% — o creștere care nu există.
-  revenue_yoy_pct: { fel: 'yoy', cu: 'revenue_net' },
-  guests_yoy_pct: { fel: 'yoy', cu: 'covers' },
+  //
+  // Ponderile sunt scrise în ordinea în care se încearcă. Rândul yoy e
+  // săptămânal (ziua = duminica), deci ponderea lui e tot săptămânală:
+  // `revenue_net` din aceeași zi ar fi vânzarea de duminică, nu a săptămânii.
+  // `revenue_net` rămâne a doua variantă, pentru ziua în care ar veni un yoy
+  // zilnic. Se ia prima pondere pe care o au TOATE locațiile — amestecate,
+  // numitorul n-ar mai însemna nimic.
+  revenue_yoy_pct: { fel: 'yoy', cu: ['revenue_week', 'revenue_net'] },
+  guests_yoy_pct: { fel: 'yoy', cu: ['orders_week', 'orders'] },
 
   // rapoarte: suma de sus împărțită la suma de jos
   avg_check: { fel: 'raport', sus: 'revenue_net', jos: 'orders' },
@@ -199,18 +206,22 @@ export function valoareaZilei(
       // acum și din procentul locației, acum_i / (1 + pct_i/100). Dacă unei
       // locații îi lipsește cifra de acum, sau procentul ei spune că anul
       // trecut era zero ori negativ, grupul n-are yoy — nu îl aproximăm.
-      let acum = 0
-      let anTrecut = 0
-      for (const m of peLocatii) {
-        const v = peLocatiiInZi(randuri, cum.cu, zi)
-          .find((x) => x.location_id === m.location_id)?.value
-        if (v == null) return null
-        const factor = 1 + m.value / 100
-        if (factor <= 0) return null
-        acum += v
-        anTrecut += v / factor
+      for (const numePondere of cum.cu) {
+        const ponderi = peLocatiiInZi(randuri, numePondere, zi)
+        let acum = 0
+        let anTrecut = 0
+        let completa = true
+        for (const m of peLocatii) {
+          const v = ponderi.find((x) => x.location_id === m.location_id)?.value
+          const factor = 1 + m.value / 100
+          if (v == null || factor <= 0) { completa = false; break }
+          acum += v
+          anTrecut += v / factor
+        }
+        if (!completa) continue
+        return anTrecut === 0 ? null : (acum / anTrecut - 1) * 100
       }
-      return anTrecut === 0 ? null : (acum / anTrecut - 1) * 100
+      return null
     }
 
     if (cum.fel === 'pondere') {

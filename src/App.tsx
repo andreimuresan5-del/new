@@ -14,6 +14,7 @@ import { AcasaPage } from './features/dashboard/AcasaPage'
 import { TintePage } from './features/metrici/TintePage'
 import { IndicatorPage } from './features/metrici/IndicatorPage'
 import { RegistruPage } from './features/trezorerie/RegistruPage'
+import { VanzariPage } from './features/vanzari/VanzariPage'
 import { TabPage } from './features/taburi/TabPage'
 
 function Home() {
@@ -54,14 +55,14 @@ function App() {
 
           {/* Banii și cifrele: numai administratorii. */}
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
+            <Route path="/vanzari" element={<VanzariPage />} />
             <Route
-              path="/vanzari"
+              path="/meniul-zilei"
               element={
                 <TabPage
-                  tab="vanzari"
-                  titlu="Vânzări"
-                  descriere="Cât s-a vândut, pe locații, și de unde vine diferența."
-                  subtaburi={[{ cheie: 'meniul-zilei', nume: 'Meniul zilei' }]}
+                  tab="meniul-zilei"
+                  titlu="Meniul zilei"
+                  descriere="Ce s-a vândut din meniul zilei, și ce rămâne."
                 />
               }
             />

@@ -61,7 +61,8 @@ export const ISTORIC: Record<string, { metric: string; locatie: number | null | 
 export const METRICI_FOLOSITE = [
   'revenue_net', 'cash_balance', 'cash_on_hand', 'advances_balance',
   'overdue_payables', 'food_cost_real', 'runway_days', 'orders', 'avg_check',
-  'delivery_share', 'house_comps', 'purchases_to_sales', 'covers',
+  'delivery_share', 'house_comps', 'purchases_to_sales',
+  'revenue_week', 'orders_week',
   // indicatorii de pe Acasă
   'cash_runway_weeks', 'cash_runway_days',
   'ebitda_mtd', 'ebitda_mtd_pct',
