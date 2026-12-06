@@ -15,6 +15,7 @@ import {
 } from './api'
 import { BankPickerDialog } from './BankPickerDialog'
 import { ContManualDialog } from './ContManualDialog'
+import { CaseteBanci } from './CaseteBanci'
 
 const lei = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -161,10 +162,11 @@ export function BancaPage() {
   const numeCont = new Map(conturi.map((a) => [a.id, a.name]))
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 pb-16 sm:px-6">
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 lg:pb-16">
+      <CaseteBanci />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text)]">Bănci</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">Bănci &amp; cash</h1>
           <p className="mt-1 text-sm text-[var(--text-2)]">Conturile firmei, citite direct de la bancă. Doar citire.</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

@@ -134,7 +134,7 @@ function Caseta({ c, deschis, comuta }: { c: CasetaT; deschis: boolean; comuta: 
   )
 }
 
-function Casete({
+export function Casete({
   casete, max, deschisId, comuta,
 }: {
   casete: CasetaT[]; max?: number

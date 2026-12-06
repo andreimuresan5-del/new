@@ -1,16 +1,18 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
-import { Layout } from './components/Layout'
+import { Layout, MaiMultPage } from './components/Layout'
 import { useAuth } from './features/auth/AuthContext'
 import { PinLoginPage } from './features/auth/PinLoginPage'
 import { SetPasswordPage } from './features/auth/SetPasswordPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import { BancaPage } from './features/banca/BancaPage'
-import { AlertePage } from './features/cfo/AlertePage'
+import { DeciziiPage } from './features/cfo/DeciziiPage'
+import { RaportPage } from './features/cfo/RaportPage'
 import { RapoartePage } from './features/cfo/RapoartePage'
-import { RecomandariPage } from './features/cfo/RecomandariPage'
 import { ReguliPage } from './features/cfo/ReguliPage'
 import { MarketingPage } from './features/marketing/MarketingPage'
-import { OwnerDashboardPage } from './features/dashboard/OwnerDashboardPage'
+import { AcasaPage } from './features/dashboard/AcasaPage'
+import { TintePage } from './features/metrici/TintePage'
+import { TabPage } from './features/taburi/TabPage'
 
 function Home() {
   const { profile, recuperare } = useAuth()
@@ -26,10 +28,9 @@ function Home() {
     return <Navigate to={`/banca?${params.toString()}`} replace />
   }
 
-  if (profile?.role === 'owner') return <OwnerDashboardPage />
+  if (profile?.role === 'owner') return <AcasaPage />
   // Orice alt rol rămas în sistem vede doar ce-i al lui. Producția se operează în
   // Symbai, nu mai există aici.
-  if (profile?.role === 'marketing') return <Navigate to="/marketing" replace />
   return <Navigate to="/marketing" replace />
 }
 
@@ -43,19 +44,52 @@ function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
 
-          {/* Marketingul e al Biancăi. Administratorii nu-l mai au în tablou:
+          {/* Marketingul e al Biancăi. Administratorii nu-l au în tablou:
               tabloul lor e pentru decizii, nu pentru lucrul altcuiva. */}
           <Route element={<ProtectedRoute allowedRoles={['marketing']} />}>
             <Route path="/marketing" element={<MarketingPage />} />
           </Route>
 
-          {/* Banii: numai administratorii. */}
+          {/* Banii și cifrele: numai administratorii. */}
           <Route element={<ProtectedRoute allowedRoles={['owner']} />}>
+            <Route
+              path="/vanzari"
+              element={
+                <TabPage
+                  tab="vanzari"
+                  titlu="Vânzări"
+                  descriere="Cât s-a vândut, pe locații, și de unde vine diferența."
+                  subtaburi={[{ cheie: 'meniul-zilei', nume: 'Meniul zilei' }]}
+                />
+              }
+            />
+            <Route
+              path="/stocuri"
+              element={
+                <TabPage
+                  tab="stocuri"
+                  titlu="Stocuri"
+                  descriere="Intrări, gestiuni, food cost."
+                />
+              }
+            />
+            <Route
+              path="/furnizori"
+              element={
+                <TabPage
+                  tab="furnizori"
+                  titlu="Furnizori"
+                  descriere="Cât e de plătit, către cine și de când."
+                />
+              }
+            />
             <Route path="/banca" element={<BancaPage />} />
-            <Route path="/alerte" element={<AlertePage />} />
-            <Route path="/recomandari" element={<RecomandariPage />} />
+            <Route path="/decizii" element={<DeciziiPage />} />
             <Route path="/rapoarte" element={<RapoartePage />} />
+            <Route path="/rapoarte/:id" element={<RaportPage />} />
+            <Route path="/tinte" element={<TintePage />} />
             <Route path="/reguli" element={<ReguliPage />} />
+            <Route path="/mai-mult" element={<MaiMultPage />} />
           </Route>
         </Route>
       </Route>

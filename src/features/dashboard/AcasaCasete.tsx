@@ -9,6 +9,7 @@
 // vedea cum arată și cu date, și fără.
 
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { Severity } from '../cfo/api'
 import { scurtRon } from '../cfo/Casete'
 
@@ -42,16 +43,8 @@ const BANDA: Record<Severity, string> = {
 }
 
 export function Caseta({ c }: { c: CasetaFixa }) {
-  return (
-    <li className="relative overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)]">
-      {c.banda && (
-        <span
-          aria-hidden
-          className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r"
-          style={{ background: BANDA[c.banda] }}
-        />
-      )}
-      <div className="px-4 py-4 pl-5">
+  const continut = (
+    <>
         <p className="text-[13px] text-[var(--text-2)]">{c.eticheta}</p>
 
         {c.valoare != null ? (
@@ -73,7 +66,21 @@ export function Caseta({ c }: { c: CasetaFixa }) {
             {r.text}
           </p>
         ))}
-      </div>
+    </>
+  )
+
+  return (
+    <li className="relative overflow-hidden rounded-[14px] border border-[var(--linie)] bg-[var(--card)] transition-colors hover:border-[var(--linie-tare)]">
+      {c.banda && (
+        <span
+          aria-hidden
+          className="absolute bottom-3.5 left-0 top-3.5 w-1 rounded-r"
+          style={{ background: BANDA[c.banda] }}
+        />
+      )}
+      {c.to
+        ? <Link to={c.to} className="block px-4 py-4 pl-5">{continut}</Link>
+        : <div className="px-4 py-4 pl-5">{continut}</div>}
     </li>
   )
 }

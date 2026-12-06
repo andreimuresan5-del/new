@@ -321,3 +321,52 @@ export function useSaveRule() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cfo_context'] }),
   })
 }
+
+// Registrul deciziilor: cine, ce, când. Se vede în tabul Decizii, ca istoric.
+export interface Decizie {
+  id: string
+  recommendation_id: string | null
+  alert_id: string | null
+  report_id: string | null
+  question: string | null
+  question_id: string | null
+  impact_ron: number | null
+  decided_by: string
+  decision: string
+  note: string | null
+  created_at: string
+}
+
+export function useDecizii(limita = 100) {
+  return useQuery({
+    queryKey: ['cfo_decisions', 'istoric', limita],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cfo_decisions')
+        .select('id, recommendation_id, alert_id, report_id, question, question_id, impact_ron, decided_by, decision, note, created_at')
+        .order('created_at', { ascending: false })
+        .limit(limita)
+      if (error) throw error
+      return (data ?? []).map((d) => ({
+        ...d,
+        impact_ron: d.impact_ron == null ? null : Number(d.impact_ron),
+      })) as Decizie[]
+    },
+  })
+}
+
+export function useReport(id: string | undefined) {
+  return useQuery({
+    queryKey: ['cfo_reports', 'unul', id],
+    enabled: !!id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('cfo_reports')
+        .select('id, kind, period_start, period_end, headline, status_light, body_md, kpis, cards, decisions, created_at')
+        .eq('id', id!)
+        .maybeSingle()
+      if (error) throw error
+      return data as Report | null
+    },
+  })
+}
