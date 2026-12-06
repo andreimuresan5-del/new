@@ -4,7 +4,7 @@ import { useAuth } from './features/auth/AuthContext'
 import { PinLoginPage } from './features/auth/PinLoginPage'
 import { SetPasswordPage } from './features/auth/SetPasswordPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
-import { BancaPage } from './features/banca/BancaPage'
+import { BanciNivel1, BanciNivel2Conturi, BanciNivel2Registre, BanciNivel3 } from './features/banci/BanciPage'
 import { DeciziiPage } from './features/cfo/DeciziiPage'
 import { RaportPage } from './features/cfo/RaportPage'
 import { RapoartePage } from './features/cfo/RapoartePage'
@@ -26,7 +26,7 @@ function Home() {
   // înregistrată la Enable Banking. O trimitem mai departe la pagina de bănci,
   // care știe ce să facă cu ea.
   if (params.get('code') && params.get('state')) {
-    return <Navigate to={`/banca?${params.toString()}`} replace />
+    return <Navigate to={`/banca/conturi?${params.toString()}`} replace />
   }
 
   if (profile?.role === 'owner') return <AcasaPage />
@@ -84,7 +84,11 @@ function App() {
                 />
               }
             />
-            <Route path="/banca" element={<BancaPage />} />
+            <Route path="/banca" element={<BanciNivel1 />} />
+            <Route path="/banca/conturi" element={<BanciNivel2Conturi />} />
+            <Route path="/banca/conturi/:banca" element={<BanciNivel3 />} />
+            <Route path="/banca/cash" element={<BanciNivel2Registre registru="casa" />} />
+            <Route path="/banca/avansuri" element={<BanciNivel2Registre registru="avansuri" />} />
             <Route path="/registru/:registru" element={<RegistruPage />} />
             <Route path="/decizii" element={<DeciziiPage />} />
             <Route path="/rapoarte" element={<RapoartePage />} />

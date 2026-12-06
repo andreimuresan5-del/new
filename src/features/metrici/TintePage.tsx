@@ -10,6 +10,7 @@ import { LOCATII } from '../cfo/api'
 import { Gol } from '../cfo/ui'
 import { azi, useTinte, type Tinta } from './api'
 import { SolduriInitiale } from '../trezorerie/SolduriInitiale'
+import { CrediteForm } from '../banci/CrediteForm'
 
 const nr = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
@@ -232,6 +233,7 @@ export function TintePage() {
       )}
 
       <SolduriInitiale />
+      <CrediteForm />
     </div>
   )
 }

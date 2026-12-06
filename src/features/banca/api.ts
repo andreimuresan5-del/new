@@ -277,3 +277,27 @@ export function zileRamase(consentExpiresAt: string | null): number | null {
   const ms = new Date(consentExpiresAt).getTime() - Date.now()
   return Math.floor(ms / 86_400_000)
 }
+
+
+// Tranzacțiile unui cont (sau ale unei bănci), pe o perioadă. Folosit la
+// nivelul 3, unde se vede extrasul propriu-zis.
+export function useTranzactiiCont(conturi: string[], zile: number) {
+  return useQuery({
+    queryKey: ['bank_transactions', 'cont', conturi.join(','), zile],
+    enabled: conturi.length > 0,
+    queryFn: async () => {
+      const de_la = new Date(Date.now() - zile * 86_400_000).toISOString().slice(0, 10)
+      const { data, error } = await supabase
+        .from('bank_transactions')
+        .select('id, account_id, amount, currency, direction, description, counterparty, counterparty_source, booking_date, bank_code, is_internal, category_id')
+        .in('account_id', conturi)
+        .gte('booking_date', de_la)
+        .order('booking_date', { ascending: false })
+        .limit(2000)
+      if (error) throw error
+      return (data ?? []).map((t) => ({ ...t, amount: Number(t.amount) })) as (Transaction & {
+        counterparty_source: string | null; bank_code: string | null; is_internal: boolean
+      })[]
+    },
+  })
+}

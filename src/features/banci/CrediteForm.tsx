@@ -1,0 +1,172 @@
+// Creditele, scrise de ei. Băncile nu le dau prin PSD2, iar trei din patru
+// nici măcar nu sunt legate.
+
+import { useState } from 'react'
+import { NUME_FEL, useCredite, useSalveazaCredit, useStergeCredit, type Credit, type FelCredit } from './api'
+import { BANCI } from './api'
+
+const nr2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const bani = (v: number | null) => (v == null ? '—' : `${nr2.format(v)} lei`)
+const data = (d: string | null) => (d ? d.split('-').reverse().join('.') : '—')
+
+const GOL = {
+  bank: 'BT', kind: 'credit_termen_lung' as FelCredit, label: '',
+  limit_amount: '', balance: '', balance_date: '', monthly_payment: '',
+  due_day: '', interest: '', note: '',
+}
+
+export function CrediteForm() {
+  const { data: credite, isLoading } = useCredite()
+  const salveaza = useSalveazaCredit()
+  const sterge = useStergeCredit()
+  const [deschis, setDeschis] = useState(false)
+  const [id, setId] = useState<string | null>(null)
+  const [f, setF] = useState(GOL)
+
+  const numar = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
+
+  function incepe(c?: Credit) {
+    setId(c?.id ?? null)
+    setF(c ? {
+      bank: c.bank, kind: c.kind, label: c.label ?? '',
+      limit_amount: c.limit_amount?.toString() ?? '',
+      balance: c.balance?.toString() ?? '',
+      balance_date: c.balance_date ?? '',
+      monthly_payment: c.monthly_payment?.toString() ?? '',
+      due_day: c.due_day?.toString() ?? '',
+      interest: c.interest ?? '', note: c.note ?? '',
+    } : GOL)
+    setDeschis(true)
+  }
+
+  return (
+    <section className="mt-9">
+      <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">Credite</h2>
+      <p className="mt-1 text-sm text-[var(--text-2)]">
+        Soldurile nu vin din extrase — băncile nu le dau. Fiecare poartă data lui, ca să se vadă
+        cât e de vechi.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => (deschis ? setDeschis(false) : incepe())}
+        className="mt-3 rounded-md bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white"
+      >
+        {deschis ? 'Renunță' : 'Adaugă un credit'}
+      </button>
+
+      {deschis && (
+        <div className="mt-3 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Banca</span>
+              <select value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2">
+                {BANCI.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Tip</span>
+              <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as FelCredit })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2">
+                {(Object.keys(NUME_FEL) as FelCredit[]).map((k) => (
+                  <option key={k} value={k}>{NUME_FEL[k]}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm sm:col-span-2">
+              <span className="block text-[var(--text-2)]">Nume (cum apare în aplicație)</span>
+              <input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })}
+                placeholder="ex. BT · credit investiții"
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Limită (lei)</span>
+              <input inputMode="decimal" value={f.limit_amount} onChange={(e) => setF({ ...f, limit_amount: e.target.value })}
+                placeholder="doar la linie de credit"
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Sold (lei)</span>
+              <input inputMode="decimal" value={f.balance} onChange={(e) => setF({ ...f, balance: e.target.value })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">La data de</span>
+              <input type="date" value={f.balance_date} onChange={(e) => setF({ ...f, balance_date: e.target.value })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Rată lunară (lei)</span>
+              <input inputMode="decimal" value={f.monthly_payment} onChange={(e) => setF({ ...f, monthly_payment: e.target.value })}
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Ziua scadenței</span>
+              <input inputMode="numeric" value={f.due_day} onChange={(e) => setF({ ...f, due_day: e.target.value })}
+                placeholder="1–31"
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+            <label className="text-sm">
+              <span className="block text-[var(--text-2)]">Dobândă</span>
+              <input value={f.interest} onChange={(e) => setF({ ...f, interest: e.target.value })}
+                placeholder="ex. ROBOR 3M + 2,5%"
+                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+            </label>
+          </div>
+          <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2}
+            placeholder="Observații"
+            className="mt-3 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2 text-sm" />
+          <button
+            type="button"
+            disabled={salveaza.isPending}
+            onClick={() => salveaza.mutate({
+              ...(id ? { id } : {}),
+              bank: f.bank, kind: f.kind,
+              label: f.label.trim() || null,
+              limit_amount: numar(f.limit_amount),
+              balance: numar(f.balance),
+              balance_date: f.balance_date || null,
+              monthly_payment: numar(f.monthly_payment),
+              due_day: numar(f.due_day),
+              interest: f.interest.trim() || null,
+              note: f.note.trim() || null,
+            }, { onSuccess: () => setDeschis(false) })}
+            className="mt-3 rounded-md bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            Salvează
+          </button>
+        </div>
+      )}
+
+      {isLoading && <p className="mt-3 text-sm text-[var(--text-2)]">Se încarcă…</p>}
+
+      <ul className="mt-3 space-y-2">
+        {(credite ?? []).map((c) => (
+          <li key={c.id} className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-sm font-medium">
+                {c.label ?? `${c.bank} · ${NUME_FEL[c.kind]}`}
+              </p>
+              <p className="cifre text-sm font-semibold">{bani(c.balance)}</p>
+            </div>
+            <p className="mt-1 text-xs text-[var(--text-3)]">
+              {NUME_FEL[c.kind]} · la {data(c.balance_date)}
+              {c.limit_amount != null && ` · limită ${bani(c.limit_amount)}`}
+              {c.monthly_payment != null && ` · rată ${bani(c.monthly_payment)}`}
+              {c.due_day != null && ` · scadența ziua ${c.due_day}`}
+              {c.interest && ` · ${c.interest}`}
+            </p>
+            {c.note && <p className="mt-1 text-sm text-[var(--text-2)]">{c.note}</p>}
+            <div className="mt-2 flex gap-3">
+              <button type="button" onClick={() => incepe(c)}
+                className="text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]">Schimbă</button>
+              <button type="button" disabled={sterge.isPending} onClick={() => sterge.mutate(c.id)}
+                className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--grav-text)] disabled:opacity-50">Șterge</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

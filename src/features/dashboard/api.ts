@@ -12,18 +12,19 @@ export interface ZiFlux {
 // Transferurile între conturile firmei sunt scoase: apar ca ieșire pe un cont și
 // intrare pe altul, iar lăsate înăuntru ar umfla ambele coloane cu bani care
 // n-au plecat nicăieri.
-export function useFluxZilnic(zile = 30) {
+export function useFluxZilnic(zile = 30, conturi?: string[]) {
   return useQuery({
-    queryKey: ['flux_zilnic', zile],
+    queryKey: ['flux_zilnic', zile, (conturi ?? []).join(',')],
     queryFn: async () => {
       const de_la = new Date(Date.now() - zile * 86_400_000).toISOString().slice(0, 10)
-      const { data, error } = await supabase
+      let q = supabase
         .from('bank_transactions')
         .select('booking_date, direction, amount, currency')
         .eq('status', 'booked')
         .eq('is_internal', false)
         .gte('booking_date', de_la)
-        .limit(5000)
+      if (conturi && conturi.length) q = q.in('account_id', conturi)
+      const { data, error } = await q.limit(5000)
       if (error) throw error
 
       const peZi = new Map<string, ZiFlux>()
