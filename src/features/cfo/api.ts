@@ -47,8 +47,12 @@ export type Unitate = 'RON' | 'pct' | 'count' | 'days'
 
 // O casetă din raport: o cifră, cât s-a schimbat și ce înseamnă. `details_md`
 // se deschide la clic — nu se arată din start, altfel grila redevine un raport.
+export type TabCaseta = 'vanzari' | 'meniul-zilei' | 'stocuri' | 'banci' | 'furnizori' | 'raport'
+
 export interface Caseta {
   id: string
+  // Trimis de agent; lipsă, tabul se deduce din `id`.
+  tab?: TabCaseta
   title: string
   value: number
   unit: Unitate

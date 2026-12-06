@@ -16,8 +16,14 @@ const unit = z.enum(['RON', 'pct', 'count', 'days'])
 // Casetele raportului. Limitele nu sunt capricii: `title` peste 30 de caractere
 // rupe caseta pe telefon, iar un `verdict` de două fraze nu se mai citește
 // dintr-o privire — și atunci caseta nu-și mai face treaba.
+// În ce tab se duce caseta. Opțional: rapoartele trimise fără el merg mai
+// departe, iar tabul se deduce din `id`. Trimis, bate deducerea — agentul știe
+// despre ce a scris mai bine decât un șablon de nume.
+const tab = z.enum(['vanzari', 'meniul-zilei', 'stocuri', 'banci', 'furnizori', 'raport'])
+
 const Caseta = z.object({
   id: z.string().min(1).max(60),
+  tab: tab.optional(),
   title: z.string().min(1).max(30),
   value: z.number(),
   unit,
@@ -180,21 +186,37 @@ export default async function handler(req: Req, res: Res) {
   if (repErr) { res.status(500).json({ error: repErr.message }); return }
 
   // 3. Indicatori
+  //
+  // Se scriu într-un singur pachet, dar dacă pachetul pică NU ne oprim aici:
+  // încercăm rând cu rând, ca să aflăm exact care rând e de vină, și punem
+  // rezultatul în răspuns. Înainte, eroarea se scria doar în consolă și
+  // răspunsul era tot 200 — agentul credea că a salvat, baza rămânea goală,
+  // și nimeni n-avea de unde ști. O dată a fost de ajuns.
+  const metriciRespinse: { metric: string; day: string; motiv: string }[] = []
+  let metriciScrise = 0
+
   if (p.metrics.length) {
-    const { error } = await db.from('cfo_metrics').upsert(
-      p.metrics.map((m) => ({ ...m, source: 'agent', updated_at: new Date().toISOString() })),
-      { onConflict: 'day,location_id,metric' },
-    )
-    if (error) console.error('metrics:', error.message)
+    const randuri = p.metrics.map((m) => ({ ...m, source: 'agent', updated_at: new Date().toISOString() }))
+    const { error } = await db.from('cfo_metrics').upsert(randuri, { onConflict: 'day,location_id,metric' })
+    if (!error) {
+      metriciScrise = randuri.length
+    } else {
+      for (const r of randuri) {
+        const { error: e1 } = await db.from('cfo_metrics').upsert([r], { onConflict: 'day,location_id,metric' })
+        if (e1) metriciRespinse.push({ metric: r.metric, day: r.day, motiv: e1.message })
+        else metriciScrise += 1
+      }
+    }
   }
 
   // 4. Alerte — una deja văzută sau rezolvată NU se suprascrie
+  const probleme: string[] = []
   if (p.alerts.length) {
     const { error } = await db.from('cfo_alerts').upsert(
       p.alerts.map((a) => ({ ...a, run_id })),
       { onConflict: 'dedupe_key', ignoreDuplicates: true },
     )
-    if (error) console.error('alerts:', error.message)
+    if (error) probleme.push(`alerts: ${error.message}`)
   }
 
   // 5. Recomandări — una deja decisă nu se re-propune
@@ -203,7 +225,7 @@ export default async function handler(req: Req, res: Res) {
       p.recommendations.map((r) => ({ ...r, run_id })),
       { onConflict: 'dedupe_key', ignoreDuplicates: true },
     )
-    if (error) console.error('recommendations:', error.message)
+    if (error) probleme.push(`recommendations: ${error.message}`)
   }
 
   // 6. Rezultatele recomandărilor aprobate, la verificarea de la 30 de zile
@@ -214,7 +236,21 @@ export default async function handler(req: Req, res: Res) {
       .in('status', ['approved', 'in_progress'])
   }
 
-  res.status(200).json({ ok: true, run_id })
+  // Răspunsul spune CE s-a salvat, nu doar că a mers. Agentul își poate
+  // verifica singur rularea, fără să ne întrebe pe noi ce e în bază.
+  res.status(200).json({
+    ok: true,
+    run_id,
+    saved: {
+      report: 1,
+      metrics: metriciScrise,
+      metrics_rejected: metriciRespinse,
+      alerts: p.alerts.length,
+      recommendations: p.recommendations.length,
+      outcomes: p.outcomes.length,
+    },
+    ...(probleme.length ? { warnings: probleme } : {}),
+  })
 }
 
 function safeJson(s: string): unknown {
