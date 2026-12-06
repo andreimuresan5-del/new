@@ -17,7 +17,7 @@ import { RegistruPage } from './features/trezorerie/RegistruPage'
 import { VanzariPage } from './features/vanzari/VanzariPage'
 import { MeniulZileiPage } from './features/meniulzilei/MeniulZileiPage'
 import { StocuriPage } from './features/stocuri/StocuriPage'
-import { TabPage } from './features/taburi/TabPage'
+import { FurnizoriPage } from './features/furnizori/FurnizoriPage'
 
 function Home() {
   const { profile, recuperare } = useAuth()
@@ -60,16 +60,7 @@ function App() {
             <Route path="/vanzari" element={<VanzariPage />} />
             <Route path="/meniul-zilei" element={<MeniulZileiPage />} />
             <Route path="/stocuri" element={<StocuriPage />} />
-            <Route
-              path="/furnizori"
-              element={
-                <TabPage
-                  tab="furnizori"
-                  titlu="Furnizori"
-                  descriere="Cât e de plătit, către cine și de când."
-                />
-              }
-            />
+            <Route path="/furnizori" element={<FurnizoriPage />} />
             <Route path="/banca" element={<BanciNivel1 />} />
             <Route path="/banca/conturi" element={<BanciNivel2Conturi />} />
             <Route path="/banca/conturi/:banca" element={<BanciNivel3 />} />

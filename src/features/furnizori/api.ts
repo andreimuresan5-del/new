@@ -1,0 +1,213 @@
+// Furnizorii: cât e restant, de când, și ce se plătește săptămâna asta.
+//
+// Fără comutator de locație: datoriile sunt ale firmei. O factură de la
+// Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
+
+import { useMemo } from 'react'
+import type { Caseta, Report } from '../cfo/api'
+import { useReports } from '../cfo/api'
+import { useMetrici, ultima, type Metrica } from '../metrici/api'
+
+export const METRICI_FURNIZORI = [
+  'overdue_payables', 'overdue_30plus', 'overdue_60plus', 'debt_due_30d',
+]
+
+// Fiecare casetă se ia din cel mai nou raport care o conține, nu dintr-un
+// singur raport ales la început. `furnizori` se scrie și zilnic, iar
+// `furnizori-plan` doar săptămânal: legate de același raport, ori cifra mare ar
+// fi veche de o săptămână, ori planul ar lipsi. Așa, fiecare e cea mai proaspătă
+// și își poartă data ei.
+export interface CasetaCuRaport { c: Caseta; raport: Report }
+
+export function ceaMaiNoua(rapoarte: Report[], id: string): CasetaCuRaport | null {
+  const sortate = [...rapoarte].sort((a, b) =>
+    a.period_end === b.period_end
+      ? (a.created_at < b.created_at ? 1 : -1)
+      : (a.period_end < b.period_end ? 1 : -1))
+  for (const raport of sortate) {
+    const c = (raport.cards ?? []).find((x) => x.id === id)
+    if (c) return { c, raport }
+  }
+  return null
+}
+
+// ---------- vechimea restanțelor ----------
+
+export interface Banda {
+  nume: string
+  lei: number
+  culoare: string
+}
+
+export interface Vechime {
+  benzi: Banda[]
+  total: number
+  zi: string
+  // Când lipsește `overdue_60plus`, nu despărțim 30–60 de 60+: diferența ar
+  // fi o invenție. Se arată o bandă „peste 30" și se scrie de ce.
+  fara60: boolean
+  // Cifrele nu se potrivesc între ele (o bandă ar ieși negativă).
+  neverosimil: boolean
+}
+
+export function vechimea(randuri: Metrica[]): Vechime | null {
+  const total = ultima(randuri, 'overdue_payables', 'grup')
+  if (!total) return null
+  const peste30 = ultima(randuri, 'overdue_30plus', 'grup')
+  const peste60 = ultima(randuri, 'overdue_60plus', 'grup')
+
+  if (!peste30) {
+    return {
+      benzi: [{ nume: 'restant', lei: total.valoare, culoare: 'var(--serie-1)' }],
+      total: total.valoare, zi: total.zi, fara60: true, neverosimil: false,
+    }
+  }
+
+  const sub30 = total.valoare - peste30.valoare
+  const intre = peste60 ? peste30.valoare - peste60.valoare : null
+  const neverosimil = sub30 < 0 || (intre != null && intre < 0)
+
+  const benzi: Banda[] = [
+    { nume: '0–30 zile', lei: Math.max(sub30, 0), culoare: 'var(--bun)' },
+  ]
+  if (peste60 && intre != null) {
+    benzi.push({ nume: '30–60 zile', lei: Math.max(intre, 0), culoare: 'var(--atentie)' })
+    benzi.push({ nume: 'peste 60 de zile', lei: peste60.valoare, culoare: 'var(--grav)' })
+  } else {
+    benzi.push({ nume: 'peste 30 de zile', lei: peste30.valoare, culoare: 'var(--atentie)' })
+  }
+
+  return {
+    benzi, total: total.valoare, zi: total.zi,
+    fara60: !peste60, neverosimil,
+  }
+}
+
+// ---------- planul de plată ----------
+
+export interface RandPlan { ce: string; lei: string; total: boolean }
+export interface SaptamanaPlan {
+  eticheta: string
+  randuri: RandPlan[]
+  total: string | null
+  incepe: string | null
+  sfarseste: string | null
+}
+
+function faraIngrosare(s: string): string {
+  return s.replace(/\*\*/g, '').trim()
+}
+
+// Data de început și de sfârșit a unei etichete „07–13.12" sau „28.12–03.01".
+// Anul nu e scris nicăieri, deci se ia cel de acum; o săptămână care ar cădea
+// mult în urmă e de la începutul anului următor (28.12–03.01).
+function interval(eticheta: string, azi: string): { de_la: string; pana_la: string } | null {
+  const m = eticheta.match(/(\d{1,2})(?:\.(\d{1,2}))?\s*[–—-]\s*(\d{1,2})\.(\d{1,2})/)
+  if (!m) return null
+  const [, z1, l1, z2, l2] = m
+  const an = Number(azi.slice(0, 4))
+  const lunaStart = Number(l1 ?? l2)
+  const lunaFinal = Number(l2)
+  const zi = (a: number, l: number, z: number) =>
+    `${a}-${String(l).padStart(2, '0')}-${String(z).padStart(2, '0')}`
+  let de_la = zi(an, lunaStart, Number(z1))
+  // 28.12–03.01: sfârșitul e în anul următor.
+  let pana_la = zi(lunaFinal < lunaStart ? an + 1 : an, lunaFinal, Number(z2))
+  // Un plan scris în decembrie pentru ianuarie: luna e mai mică decât cea de
+  // acum, deci e anul care vine.
+  if (pana_la < azi && Number(azi.slice(5, 7)) - lunaStart > 6) {
+    de_la = zi(an + 1, lunaStart, Number(z1))
+    pana_la = zi(lunaFinal < lunaStart ? an + 2 : an + 1, lunaFinal, Number(z2))
+  }
+  return { de_la, pana_la }
+}
+
+// Planul se CITEȘTE din tabelul scris de agent, nu se calculează din el:
+// celulele se arată așa cum le-a scris, nu se adună și nu se compară. Singurul
+// lucru dedus e intervalul săptămânii, și doar ca să știm pe care s-o scoatem
+// în față — dacă nu se poate citi, nu se scoate niciuna.
+export function planDinTabel(details_md: string | undefined, azi: string): SaptamanaPlan[] | null {
+  if (!details_md) return null
+  const linii = details_md.split('\n').map((l) => l.trim())
+  const iCap = linii.findIndex((l) => /^\|/.test(l) && /s[ăa]pt[ăa]m[âa]n/i.test(l))
+  if (iCap < 0) return null
+
+  const saptamani: SaptamanaPlan[] = []
+  for (let i = iCap + 1; i < linii.length; i++) {
+    const l = linii[i]
+    if (!l.startsWith('|')) {
+      if (saptamani.length > 0) break
+      continue
+    }
+    if (/^\|[\s|:-]+\|$/.test(l)) continue
+    const celule = l.split('|').slice(1, -1).map(faraIngrosare)
+    if (celule.length < 2) continue
+    const [eticheta, ce, lei] = [celule[0], celule[1] ?? '', celule[2] ?? '']
+
+    if (eticheta) {
+      const iv = interval(eticheta, azi)
+      saptamani.push({
+        eticheta, randuri: [], total: null,
+        incepe: iv?.de_la ?? null, sfarseste: iv?.pana_la ?? null,
+      })
+    }
+    const s = saptamani[saptamani.length - 1]
+    if (!s) continue
+    const eTotal = /total/i.test(ce)
+    if (eTotal) s.total = lei
+    else if (ce) s.randuri.push({ ce, lei, total: false })
+  }
+
+  return saptamani.length > 0 ? saptamani : null
+}
+
+// Care săptămână se scoate în față: cea care cuprinde ziua de azi; dacă
+// niciuna, prima care începe după azi. Altfel, niciuna.
+export function saptamanaDeAcum(saptamani: SaptamanaPlan[], azi: string): number {
+  const acum = saptamani.findIndex((s) => s.incepe && s.sfarseste && s.incepe <= azi && azi <= s.sfarseste)
+  if (acum >= 0) return acum
+  return saptamani.findIndex((s) => s.incepe && s.incepe > azi)
+}
+
+// ---------- graficul ----------
+
+export interface MasuratoareRestante {
+  zi: string
+  total: number
+  peste30: number | null
+}
+
+export function serieRestante(randuri: Metrica[]): MasuratoareRestante[] {
+  const zile = [...new Set(
+    randuri.filter((m) => m.metric === 'overdue_payables' && m.location_id == null).map((m) => m.day),
+  )].sort()
+  return zile.map((zi) => ({
+    zi,
+    total: randuri.find((m) => m.metric === 'overdue_payables' && m.day === zi && m.location_id == null)!.value,
+    peste30: randuri.find((m) => m.metric === 'overdue_30plus' && m.day === zi && m.location_id == null)?.value ?? null,
+  }))
+}
+
+// ---------- totul la un loc ----------
+
+export function useFurnizori(azi: string) {
+  const rapoarte = useReports()
+  const metrici = useMetrici(METRICI_FURNIZORI)
+
+  return useMemo(() => {
+    const toate = rapoarte.data ?? []
+    const plan = ceaMaiNoua(toate, 'furnizori-plan')
+    const saptamani = planDinTabel(plan?.c.details_md, azi)
+    return {
+      cifra: ceaMaiNoua(toate, 'furnizori'),
+      top: ceaMaiNoua(toate, 'furnizori-top'),
+      scadente: ceaMaiNoua(toate, 'furnizori-scadente'),
+      plan,
+      saptamani,
+      acum: saptamani ? saptamanaDeAcum(saptamani, azi) : -1,
+      vechime: vechimea(metrici.data ?? []),
+      restante: serieRestante(metrici.data ?? []),
+      seIncarca: rapoarte.isLoading || metrici.isLoading,
+    }
+  }, [rapoarte.data, rapoarte.isLoading, metrici.data, metrici.isLoading, azi])
+}

@@ -1,0 +1,166 @@
+// Tabul Furnizori.
+//
+// Fără comutator de locație: datoriile sunt ale firmei, nu ale unei locații.
+// Sus cât e restant, sub el de când, apoi cine și când, iar la urmă planul de
+// plată pe săptămâni — în ordinea în care se pun întrebările.
+
+import { useState } from 'react'
+import { CasetaMica, CifraMarePe, Lipsa } from '../cfo/bucati'
+import { Markdown } from '../cfo/Markdown'
+import { perioada as perioadaScrisa } from '../cfo/ui'
+import { azi as ziDeAzi } from '../metrici/api'
+import { VechimeBara } from './VechimeBara'
+import { GraficRestante } from './GraficRestante'
+import { useFurnizori, type SaptamanaPlan } from './api'
+
+function Plan({ saptamani, acum, brut }: {
+  saptamani: SaptamanaPlan[] | null
+  acum: number
+  brut: string | undefined
+}) {
+  const [deschis, setDeschis] = useState(false)
+  // Tabelul n-a putut fi citit: se arată așa cum l-a scris agentul. Mai bine
+  // textul lui decât o listă construită pe jumătate.
+  if (!saptamani) {
+    return brut
+      ? <div className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4"><Markdown text={brut} /></div>
+      : <Lipsa text="fără date încă" />
+  }
+
+  return (
+    <div className="space-y-2">
+      {saptamani.map((s, i) => {
+        const eAcum = i === acum
+        return (
+          <div
+            key={s.eticheta + i}
+            className={`rounded-[14px] border bg-[var(--card)] px-4 py-3.5 ${
+              eAcum ? 'border-[var(--accent)]' : 'border-[var(--linie)]'
+            }`}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="text-sm font-semibold">
+                {s.eticheta}
+                {eAcum && (
+                  <span className="ml-2 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-white">
+                    săptămâna asta
+                  </span>
+                )}
+              </p>
+              {s.total && <p className="cifre text-sm font-bold">{s.total} lei</p>}
+            </div>
+            <ul className="mt-2 space-y-1">
+              {s.randuri.map((r, j) => (
+                <li key={j} className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 text-[var(--text-2)]">{r.ce}</span>
+                  <span className="cifre shrink-0">{r.lei}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+
+      {brut && (
+        <>
+          <button
+            type="button"
+            onClick={() => setDeschis(!deschis)}
+            className="text-xs font-medium text-[var(--text-2)] underline hover:text-[var(--text)]"
+          >
+            {deschis ? 'ascunde nota agentului' : 'nota agentului'}
+          </button>
+          {deschis && (
+            <div className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
+              <Markdown text={brut} />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+export function FurnizoriPage() {
+  const azi = ziDeAzi()
+  const {
+    cifra, top, scadente, plan, saptamani, acum, vechime, restante, seIncarca,
+  } = useFurnizori(azi)
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
+      <h1 className="text-xl font-semibold tracking-tight">Furnizori</h1>
+      <p className="mt-0.5 text-sm text-[var(--text-2)]">
+        Cât e de plătit, către cine, și de când. Datoriile sunt ale firmei, nu ale unei locații.
+      </p>
+
+      {seIncarca && <div className="mt-5 h-40 rounded-[14px] border border-[var(--linie)] bg-[var(--card)]" />}
+
+      {!seIncarca && (
+        <>
+          <div className="mt-5">
+            {cifra ? (
+              <CifraMarePe c={{
+                value: cifra.c.value, unit: cifra.c.unit,
+                delta_abs: cifra.c.delta_abs ?? null, delta_pct: cifra.c.delta_pct ?? null,
+                delta_label: cifra.c.delta_label ?? null,
+                verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
+                sursa: `din raportul de ${perioadaScrisa(cifra.raport.period_start, cifra.raport.period_end)}`,
+              }} />
+            ) : (
+              <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
+                <p className="text-sm text-[var(--text-2)]">
+                  Agentul n-a scris încă o casetă de restanțe.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-4">
+            <VechimeBara v={vechime} />
+          </div>
+
+          <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
+            <section>
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Cine
+              </h2>
+              <ul className="mt-2.5">
+                {top ? <CasetaMica c={top.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
+              </ul>
+            </section>
+            <section>
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Când
+              </h2>
+              <ul className="mt-2.5">
+                {scadente ? <CasetaMica c={scadente.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
+              </ul>
+            </section>
+          </div>
+
+          <section className="mt-7">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Plan de plată
+              </h2>
+              {plan && <p className="text-sm text-[var(--text-2)]">{plan.c.verdict}</p>}
+            </div>
+            <div className="mt-2.5">
+              <Plan saptamani={saptamani} acum={acum} brut={plan?.c.details_md} />
+            </div>
+          </section>
+
+          <section className="mt-7">
+            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+              Istoric
+            </h2>
+            <div className="mt-2.5">
+              <GraficRestante masuratori={restante} />
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}

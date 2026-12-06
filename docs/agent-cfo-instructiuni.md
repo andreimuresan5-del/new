@@ -338,6 +338,50 @@ colorată în interiorul ei — „peste ținte" e o parte din stoc, nu o a doua
 măsurătoare. Deocamdată le trimiți doar pe grup; cu `location_id` ar merge și
 pe locații.
 
+### Pagina Furnizori
+
+Fără comutator de locație: datoriile sunt ale firmei. O factură de la
+Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
+
+| loc | de unde |
+|-----|---------|
+| cifra mare | caseta `furnizori` |
+| bara pe vechime | metricii `overdue_payables`, `overdue_30plus`, `overdue_60plus` |
+| Cine | caseta `furnizori-top` |
+| Când | caseta `furnizori-scadente` |
+| Plan de plată | caseta `furnizori-plan` |
+| istoricul | `overdue_payables` și `overdue_30plus` |
+
+**Fiecare casetă se ia din cel mai nou raport care o conține**, nu toate dintr-
+unul singur: `furnizori` se scrie zilnic, iar `furnizori-plan` doar săptămânal.
+Legate de același raport, ori cifra mare ar fi veche de o săptămână, ori planul
+ar lipsi. Fiecare își poartă data raportului din care vine.
+
+**Bara pe vechime** se calculează din metrici, nu din `furnizori-vechime`:
+0–30 = `overdue_payables` − `overdue_30plus`, 30–60 = `overdue_30plus` −
+`overdue_60plus`, iar 60+ e `overdue_60plus`. Trimite-i pe toți trei. Până
+vine `overdue_60plus`, se arată două benzi (0–30 și peste 30) și scrie de ce —
+despărțirea nu se deduce, ar fi o cifră inventată. Dacă cifrele nu se
+potrivesc între ele (o bandă ar ieși negativă), pagina o scrie.
+
+**Planul de plată** se desenează din tabelul tău din `details_md`, ca listă pe
+săptămâni, cu cea de acum scoasă în față. Formatul tabelului contează:
+
+| Săptămâna | Ce se plătește | Lei |
+|---|---|---|
+| **07–13.12** | ProCredit rată | 10.750 |
+| | BRD rată | 5.770 |
+| | **Total săptămâna 1** | **40.818** |
+| **14–20.12** | West Beverages | 18.545 |
+
+Prima coloană poartă intervalul (`07–13.12`, sau `28.12–03.01` peste an) doar
+pe primul rând al săptămânii; restul rândurilor o lasă goală. Rândul al cărui
+text conține „Total" devine totalul săptămânii. Celulele se afișează **cum
+le-ai scris** — nu se adună și nu se compară; singurul lucru dedus e
+intervalul, ca să știm pe care s-o scoatem în față. Dacă tabelul nu poate fi
+citit, se afișează textul tău ca atare, iar nota de sub tabel se vede oricum,
+sub „nota agentului".
+
 ### `decisions` — întrebările
 
 Maxim 5. Apar sub casete, cu butoane Da / Nu.
