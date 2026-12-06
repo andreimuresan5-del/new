@@ -26,6 +26,12 @@ const INDICATORI: { cheie: string; nume: string; unit: Tinta['unit'] }[] = [
   // nu poate calcula nici EBITDA, nici prime cost pe cifre reale.
   { cheie: 'labour_cost_total', nume: 'Cost total personal (lună)', unit: 'RON' },
   { cheie: 'rent_monthly', nume: 'Chirie (lună)', unit: 'RON' },
+  // Zilele de stoc: `value` e linia desenată pe bară, `warn_value` și
+  // `crit_value` sunt pragurile culorii. La bar nu coincid — linia stă la 15,
+  // galbenul începe la 21. Agentul citește aceleași rânduri.
+  { cheie: 'stock_days_kitchen', nume: 'Zile de stoc · bucătărie', unit: 'days' },
+  { cheie: 'stock_days_bar', nume: 'Zile de stoc · bar', unit: 'days' },
+  { cheie: 'stock_days_tobacco', nume: 'Zile de stoc · tutun', unit: 'days' },
 ]
 
 function numeIndicator(cheie: string): string {
@@ -35,7 +41,13 @@ function numeIndicator(cheie: string): string {
 function scrie(t: Tinta, camp: 'value' | 'warn_value' | 'crit_value'): string {
   const v = t[camp]
   if (v == null) return '—'
-  return t.unit === 'pct' ? `${v}%` : `${nr.format(v)} lei`
+  switch (t.unit) {
+    case 'pct': return `${v}%`
+    case 'days': return `${nr.format(v)} ${Math.abs(v) === 1 ? 'zi' : 'zile'}`
+    case 'weeks': return `${nr.format(v)} săpt.`
+    case 'count': return nr.format(v)
+    default: return `${nr.format(v)} lei`
+  }
 }
 
 function useSalveazaTinta() {

@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import type { Caseta, Report } from '../cfo/api'
 import { useReports } from '../cfo/api'
-import { useMetrici, ultima, type Metrica } from '../metrici/api'
+import { tintaCurenta, useMetrici, useTinte, ultima, type Metrica, type Tinta } from '../metrici/api'
 
 export type AlegereLocatie = 'grup' | 1 | 2
 
@@ -24,11 +24,38 @@ export function numeLocatie(l: AlegereLocatie): string {
 // Gestiunile cu țintă. Consumabilele n-au: ieșirile lor au început să fie
 // trecute pe consum abia de curând, deci „zilele de stoc" la ele n-ar măsura
 // nimic. O bară fără țintă, lângă unele cu țintă, s-ar citi tot ca o abatere.
-export const GESTIUNI: { metric: string; nume: string; tinta: number }[] = [
-  { metric: 'stock_days_kitchen', nume: 'Bucătărie', tinta: 7 },
-  { metric: 'stock_days_bar', nume: 'Bar', tinta: 15 },
-  { metric: 'stock_days_tobacco', nume: 'Tutun', tinta: 14 },
+//
+// `tinta` e linia desenată peste bară; `warn` și `crit` sunt pragurile
+// culorii. La bar nu coincid: linia stă la 15 zile, dar galbenul începe abia
+// la 21 — ținta e unde vrem să ajungem, pragul e unde devine o problemă.
+//
+// Valorile de aici sunt doar implicitele. Adevărul stă în Ținte
+// (`cfo_targets`, metricii `stock_days_*`, cu `value`, `warn_value`,
+// `crit_value`), de unde citește și agentul — un singur loc, nu două care se
+// depărtează una de alta fără să observe nimeni.
+export interface Praguri { tinta: number; warn: number; crit: number }
+
+export const GESTIUNI: { metric: string; nume: string; implicit: Praguri }[] = [
+  { metric: 'stock_days_kitchen', nume: 'Bucătărie', implicit: { tinta: 7, warn: 7, crit: 10 } },
+  { metric: 'stock_days_bar', nume: 'Bar', implicit: { tinta: 15, warn: 21, crit: 30 } },
+  { metric: 'stock_days_tobacco', nume: 'Tutun', implicit: { tinta: 14, warn: 14, crit: 30 } },
 ]
+
+// Fiecare câmp se ia separat: o țintă scrisă pe jumătate (valoare fără praguri)
+// nu trebuie să lase barele fără culoare.
+export function praguri(
+  tinte: Tinta[], metric: string, locatie: number, implicit: Praguri,
+): Praguri {
+  const aLocatiei = tintaCurenta(tinte, metric, locatie)
+  const peGrup = tintaCurenta(tinte, metric, null)
+  const ia = (camp: 'value' | 'warn_value' | 'crit_value') =>
+    aLocatiei?.[camp] ?? peGrup?.[camp] ?? null
+  return {
+    tinta: ia('value') ?? implicit.tinta,
+    warn: ia('warn_value') ?? implicit.warn,
+    crit: ia('crit_value') ?? implicit.crit,
+  }
+}
 
 export const METRICI_STOC = [
   ...GESTIUNI.map((g) => g.metric),
@@ -41,35 +68,39 @@ export interface BaraGestiune {
   locatie: number | null
   zile: number
   tinta: number
-  // Peste țintă până la dublu e galben, peste dublu e roșu. Pragurile astea
-  // dau exact semaforul pe care-l scrie agentul în tabelul lui: bar DR 25 din
-  // 15 e galben, bar Astur 38 din 15 e roșu.
+  warn: number
+  crit: number
   stare: 'green' | 'yellow' | 'red'
   zi: string
 }
 
-function stareaFata(zile: number, tinta: number): BaraGestiune['stare'] {
-  if (zile <= tinta) return 'green'
-  return zile <= tinta * 2 ? 'yellow' : 'red'
+function stareaFata(zile: number, p: Praguri): BaraGestiune['stare'] {
+  if (zile <= p.warn) return 'green'
+  return zile <= p.crit ? 'yellow' : 'red'
 }
 
 // Zilele de stoc n-au rând pe grup, și nici n-ar avea sens: zilele a două
 // locații nu se adună și nu se mediază — ar trebui stocul total împărțit la
 // consumul total, pe care nu-l avem. Pe grup arătăm ambele locații, separat.
-export function gestiuni(randuri: Metrica[], locatie: AlegereLocatie): BaraGestiune[] {
+export function gestiuni(
+  randuri: Metrica[], tinte: Tinta[], locatie: AlegereLocatie,
+): BaraGestiune[] {
   const locatii: number[] = locatie === 'grup' ? [1, 2] : [locatie]
   const iesite: BaraGestiune[] = []
   for (const g of GESTIUNI) {
     for (const l of locatii) {
       const u = ultima(randuri, g.metric, l)
       if (!u) continue
+      const p = praguri(tinte, g.metric, l, g.implicit)
       iesite.push({
         cheie: `${g.metric}-${l}`,
         nume: locatie === 'grup' ? `${g.nume} ${l === 1 ? 'Astur' : 'DR'}` : g.nume,
         locatie: l,
         zile: u.valoare,
-        tinta: g.tinta,
-        stare: stareaFata(u.valoare, g.tinta),
+        tinta: p.tinta,
+        warn: p.warn,
+        crit: p.crit,
+        stare: stareaFata(u.valoare, p),
         zi: u.zi,
       })
     }
@@ -130,6 +161,7 @@ export function saptamaniStoc(randuri: Metrica[], locatie: AlegereLocatie): Sapt
 export function useStocuri(locatie: AlegereLocatie) {
   const rapoarte = useReports()
   const metrici = useMetrici(METRICI_STOC)
+  const tinte = useTinte()
 
   return useMemo(() => {
     const raport = ultimulRaportCuStocuri(rapoarte.data ?? [])
@@ -137,9 +169,10 @@ export function useStocuri(locatie: AlegereLocatie) {
     return {
       raport,
       cifra,
-      bare: gestiuni(metrici.data ?? [], locatie),
+      bare: gestiuni(metrici.data ?? [], tinte.data ?? [], locatie),
       saptamani: saptamaniStoc(metrici.data ?? [], locatie),
-      seIncarca: rapoarte.isLoading || metrici.isLoading,
+      seIncarca: rapoarte.isLoading || metrici.isLoading || tinte.isLoading,
     }
-  }, [rapoarte.data, rapoarte.isLoading, metrici.data, metrici.isLoading, locatie])
+  }, [rapoarte.data, rapoarte.isLoading, metrici.data, metrici.isLoading,
+      tinte.data, tinte.isLoading, locatie])
 }

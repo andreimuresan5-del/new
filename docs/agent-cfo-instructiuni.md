@@ -304,10 +304,26 @@ util la clic pe cifra mare, dar cifrele desenate se citesc din `cfo_metrics`,
 unde au locație, zi și unitate. Trimite `stock_days_*` cu `location_id` pentru
 fiecare locație; fără ele, barele scriu „fără date încă".
 
-Țintele sunt scrise în aplicație: bucătărie 7 zile, bar 15, tutun 14.
-Semaforul: până în țintă verde, până la dublul ei galben, peste dublu roșu —
-pragurile astea dau exact emoji-urile din tabelul tău (bar DR 25 din 15 galben,
-bar Astur 38 din 15 roșu, tutun DR 55 din 14 roșu).
+**Țintele și pragurile stau în Ținte** (`cfo_targets`), pe metricii
+`stock_days_kitchen`, `stock_days_bar`, `stock_days_tobacco` — citește-le de
+acolo, nu din instrucțiunile astea, ca să nu se depărteze unul de altul:
+
+| câmp | ce e |
+|------|------|
+| `value` | linia desenată peste bară — unde vrem să ajungem |
+| `warn_value` | peste atât, galben |
+| `crit_value` | peste atât, roșu |
+
+| gestiune | `value` | `warn_value` | `crit_value` |
+|----------|---------|--------------|--------------|
+| bucătărie | 7 | 7 | 10 |
+| bar | 15 | 21 | 30 |
+| tutun | 14 | 14 | 30 |
+
+La bar ținta și pragul nu coincid dinadins: ținta e 15 zile, dar galbenul
+începe abia la 21. Regula e **până în `warn` verde, până în `crit` galben,
+peste `crit` roșu**. Rândurile sunt pe grup; unul scris pe o locație îl bate pe
+cel de grup. Dacă lipsesc, aplicația folosește valorile de mai sus.
 
 Consumabilele n-au țintă și n-au bară: ieșirile lor au început să fie trecute
 pe consum abia de curând, deci „zilele de stoc" la ele n-ar măsura nimic, iar o

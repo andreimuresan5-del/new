@@ -32,7 +32,7 @@ export function GestiuniBare({ bare }: { bare: BaraGestiune[] }) {
     )
   }
 
-  const maxim = Math.max(...bare.map((b) => Math.max(b.zile, b.tinta)))
+  const maxim = Math.max(...bare.map((b) => Math.max(b.zile, b.tinta, b.warn)))
   // Puțin aer la dreapta, ca bara cea mai lungă să nu se termine fix în margine.
   const scara = maxim * 1.08
   const zi = bare[0].zi
