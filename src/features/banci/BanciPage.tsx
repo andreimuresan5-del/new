@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
-import { DATORII, useAccounts, useFinishAuth, useInstitutions, useSync, useTranzactiiCont } from '../banca/api'
+import { DATORII, useAccounts, useFinishAuth, useInstitutions, useRecitesteConturi, useSync, useTranzactiiCont } from '../banca/api'
 import { BankPickerDialog } from '../banca/BankPickerDialog'
 import { ContManualDialog } from '../banca/ContManualDialog'
 import { LOCATII } from '../cfo/api'
@@ -275,6 +275,7 @@ export function BanciNivel1() {
 export function BanciNivel2Conturi() {
   const d = useBani()
   const sync = useSync()
+  const recitesc = useRecitesteConturi()
   const finishAuth = useFinishAuth()
   const [params, setParams] = useSearchParams()
   const [pickerDeschis, setPickerDeschis] = useState(false)
@@ -313,6 +314,15 @@ export function BanciNivel2Conturi() {
           </button>
           <button
             type="button"
+            onClick={() => recitesc.mutate(undefined)}
+            disabled={recitesc.isPending}
+            title="Când o bancă e conectată dar n-a adus niciun cont"
+            className="rounded-md border border-[var(--linie)] px-3 py-2 text-sm font-medium text-[var(--text-2)] hover:border-[var(--linie-tare)] disabled:opacity-50"
+          >
+            {recitesc.isPending ? 'Se recitesc…' : 'Recitește conturile'}
+          </button>
+          <button
+            type="button"
             onClick={() => setManualDeschis(true)}
             className="rounded-md border border-[var(--linie)] px-3 py-2 text-sm font-medium text-[var(--text-2)] hover:border-[var(--linie-tare)]"
           >
@@ -327,6 +337,21 @@ export function BanciNivel2Conturi() {
           </button>
         </div>
       </div>
+
+      {recitesc.data && (
+        <p className="mt-4 rounded-md bg-black/[0.03] p-3 text-sm text-[var(--text-2)]">
+          {recitesc.data.banci.map((b) => `${b.banca}: ${b.conturi < 0 ? 'eroare' : `${b.conturi} ${b.conturi === 1 ? 'cont' : 'conturi'}`}`).join(' · ')}
+          {recitesc.data.banci.some((b) => b.conturi === 0) && (
+            <> O bancă fără niciun cont înseamnă că n-a trimis lista: câmpurile primite sunt{' '}
+              {recitesc.data.banci.filter((b) => b.conturi === 0).map((b) => b.chei.join(', ')).join(' | ')}.</>
+          )}
+        </p>
+      )}
+      {recitesc.isError && (
+        <p className="mt-4 rounded-md bg-[var(--grav-fundal)] p-3 text-sm text-[var(--grav-text)]">
+          {(recitesc.error as Error).message}
+        </p>
+      )}
 
       {finishAuth.isPending && (
         <p className="mt-4 rounded-md bg-black/[0.03] p-3 text-sm text-[var(--text-2)]">Se finalizează conectarea…</p>

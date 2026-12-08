@@ -166,6 +166,29 @@ export function useFinishAuth() {
   })
 }
 
+// Recitește conturile unei bănci deja conectate.
+//
+// Conectarea poate reuși fără să aducă vreun cont — Banca Transilvania a făcut
+// exact asta pe 8 dec 2026: sesiune validă până în iunie 2027, zero conturi,
+// banca „nelegată" fără nicio eroare. Sincronizarea nopții nu repară asta: ea
+// doar actualizează solduri pe conturi care există deja.
+export interface ConturiRecitite {
+  ok: boolean
+  banci: { banca: string; conturi: number; chei: string[] }[]
+}
+
+export function useRecitesteConturi() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (banca?: string) =>
+      await callBanca<ConturiRecitite>({ action: 'reciteste_conturile', banca: banca ?? null }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bank_institutions'] })
+      queryClient.invalidateQueries({ queryKey: ['bank_accounts'] })
+    },
+  })
+}
+
 export function useSync() {
   const queryClient = useQueryClient()
   return useMutation({

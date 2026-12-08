@@ -123,76 +123,22 @@ async function startAuth(
   return { url: body.url };
 }
 
-async function handleCallback(code: string, state: string | null) {
-  if (!state) throw new Error("Lipsește state — reia conectarea din aplicație");
-
-  const { data: pending } = await admin
-    .from("bank_auth_states")
-    .select("state, started_by, aspsp_name, expires_at")
-    .eq("state", state)
-    .maybeSingle();
-
-  if (!pending) throw new Error("State invalid — reia conectarea din aplicație");
-  if (new Date(pending.expires_at).getTime() < Date.now()) {
-    await admin.from("bank_auth_states").delete().eq("state", state);
-    throw new Error("Autorizarea a expirat — reia conectarea din aplicație");
-  }
-  await admin.from("bank_auth_states").delete().eq("state", state);
-
-  const res = await ebFetch("/sessions", {
-    method: "POST",
-    body: JSON.stringify({ code }),
-  });
-  const session = await res.json();
-  if (!res.ok) throw new Error(`EB session failed: ${JSON.stringify(session)}`);
-
-  const bankName: string = session.aspsp?.name ?? pending.aspsp_name ?? "Bancă";
-  const consentExpiresAt: string | null = session.access?.valid_until ?? null;
-
-  // Instituția: refolosește rândul existent la reconectare (după expirarea
-  // consimțământului), ca să nu se piardă istoricul legat de el.
-  const { data: existing } = await admin
-    .from("bank_institutions")
-    .select("id")
-    .eq("name", bankName)
-    .not("eb_session_id", "is", null)
-    .maybeSingle();
-
-  let institutionId: string;
-  if (existing) {
-    institutionId = existing.id;
-    await admin
-      .from("bank_institutions")
-      .update({
-        eb_session_id: session.session_id,
-        status: "active",
-        consent_expires_at: consentExpiresAt,
-      })
-      .eq("id", institutionId);
-  } else {
-    const { data: created, error } = await admin
-      .from("bank_institutions")
-      .insert({
-        name: bankName,
-        eb_session_id: session.session_id,
-        status: "active",
-        consent_expires_at: consentExpiresAt,
-        connected_by: pending.started_by,
-      })
-      .select("id")
-      .single();
-    if (error) throw error;
-    institutionId = created.id;
-  }
-
-  // Conturi + solduri.
+// Conturile unei sesiuni, scrise la noi.
+//
+// Era în `handleCallback`. A ieșit de acolo pe 8 dec 2026, când Banca
+// Transilvania s-a conectat cu o sesiune bună dar fără niciun cont în răspuns:
+// instituția s-a creat, bucla a rulat pe o listă goală în 20 de milisecunde, iar
+// banca a rămas „nelegată" fără nicio eroare. Sincronizarea nopții nu repară
+// asta — ea doar actualizează conturi care există deja. Acum aceeași scriere se
+// poate chema și din acțiunea `reciteste_conturile`, pe o sesiune existentă.
+async function salveazaConturi(institutionId: string, accounts: Account[]) {
   // Un rând al nostru poate fi revendicat o SINGURĂ dată pe rulare: la reconectarea
   // Revolut din 22 oct 2026, mai multe buzunare au dat același nume derivat și s-au
   // suprapus pe rândul contului RON, scriindu-și soldurile unul peste altul, în timp
   // ce rândurile EUR/USD au rămas nelegate. Dacă potrivirea e deja luată, inserăm
   // rând nou.
   const claimed = new Set<string>();
-  for (const acc of session.accounts ?? []) {
+  for (const acc of accounts ?? []) {
     const balRes = await ebFetch(`/accounts/${acc.uid}/balances`);
     const balBody = await balRes.json();
     const balance = balRes.ok ? pickBalance(balBody.balances ?? []) : null;
@@ -267,12 +213,120 @@ async function handleCallback(code: string, state: string | null) {
     }
   }
 
+  return (accounts ?? []).length;
+}
+
+type Account = {
+  uid: string;
+  currency?: string;
+  details?: string;
+  product?: string;
+  account_id?: { iban?: string };
+};
+
+async function handleCallback(code: string, state: string | null) {
+  if (!state) throw new Error("Lipsește state — reia conectarea din aplicație");
+
+  const { data: pending } = await admin
+    .from("bank_auth_states")
+    .select("state, started_by, aspsp_name, expires_at")
+    .eq("state", state)
+    .maybeSingle();
+
+  if (!pending) throw new Error("State invalid — reia conectarea din aplicație");
+  if (new Date(pending.expires_at).getTime() < Date.now()) {
+    await admin.from("bank_auth_states").delete().eq("state", state);
+    throw new Error("Autorizarea a expirat — reia conectarea din aplicație");
+  }
+  await admin.from("bank_auth_states").delete().eq("state", state);
+
+  const res = await ebFetch("/sessions", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  const session = await res.json();
+  if (!res.ok) throw new Error(`EB session failed: ${JSON.stringify(session)}`);
+
+  const bankName: string = session.aspsp?.name ?? pending.aspsp_name ?? "Bancă";
+  const consentExpiresAt: string | null = session.access?.valid_until ?? null;
+
+  // Instituția: refolosește rândul existent la reconectare (după expirarea
+  // consimțământului), ca să nu se piardă istoricul legat de el.
+  const { data: existing } = await admin
+    .from("bank_institutions")
+    .select("id")
+    .eq("name", bankName)
+    .not("eb_session_id", "is", null)
+    .maybeSingle();
+
+  let institutionId: string;
+  if (existing) {
+    institutionId = existing.id;
+    await admin
+      .from("bank_institutions")
+      .update({
+        eb_session_id: session.session_id,
+        status: "active",
+        consent_expires_at: consentExpiresAt,
+      })
+      .eq("id", institutionId);
+  } else {
+    const { data: created, error } = await admin
+      .from("bank_institutions")
+      .insert({
+        name: bankName,
+        eb_session_id: session.session_id,
+        status: "active",
+        consent_expires_at: consentExpiresAt,
+        connected_by: pending.started_by,
+      })
+      .select("id")
+      .single();
+    if (error) throw error;
+    institutionId = created.id;
+  }
+
+  await salveazaConturi(institutionId, session.accounts ?? []);
+
   await admin
     .from("bank_institutions")
     .update({ last_synced_at: new Date().toISOString() })
     .eq("id", institutionId);
 
   return { ok: true, bank: bankName, accounts: (session.accounts ?? []).length };
+}
+
+// Recitește conturile unei bănci deja conectate, din sesiunea ei Enable
+// Banking. Pentru cazul în care conectarea a reușit dar n-a adus conturile:
+// altfel singura cale ar fi o reconectare, care ar reface exact același drum.
+async function recitesteConturile(banca: string | null) {
+  let q = admin
+    .from("bank_institutions")
+    .select("id, name, eb_session_id")
+    .eq("status", "active")
+    .not("eb_session_id", "is", null);
+  if (banca) q = q.ilike("name", `%${banca}%`);
+  const { data: institutii } = await q;
+
+  const rezultat: { banca: string; conturi: number; chei: string[] }[] = [];
+  for (const inst of institutii ?? []) {
+    const res = await ebFetch(`/sessions/${inst.eb_session_id}`);
+    const sess = await res.json();
+    if (!res.ok) {
+      rezultat.push({ banca: inst.name, conturi: -1, chei: [String(sess?.message ?? res.status)] });
+      continue;
+    }
+    const conturi: Account[] = sess.accounts ?? [];
+    await salveazaConturi(inst.id, conturi);
+    await admin
+      .from("bank_institutions")
+      .update({ last_synced_at: new Date().toISOString() })
+      .eq("id", inst.id);
+    // Cheile sesiunii, ca să se vadă unde stau conturile când lista vine goală.
+    // Doar numele câmpurilor, niciodată conținutul: acolo sunt jetoane.
+    rezultat.push({ banca: inst.name, conturi: conturi.length, chei: Object.keys(sess ?? {}) });
+  }
+  return { ok: true, banci: rezultat };
 }
 
 Deno.serve(async (req) => {
@@ -300,6 +354,8 @@ Deno.serve(async (req) => {
         ));
       case "callback":
         return json(await handleCallback(body.code, body.state ?? null));
+      case "reciteste_conturile":
+        return json(await recitesteConturile(body.banca ?? null));
       default:
         return json({ error: "Acțiune necunoscută" }, 400);
     }
