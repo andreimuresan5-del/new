@@ -150,7 +150,17 @@ async function salveazaConturi(institutionId: string, accounts: Account[]) {
   // ce rândurile EUR/USD au rămas nelegate. Dacă potrivirea e deja luată, inserăm
   // rând nou.
   const claimed = new Set<string>();
+  let sarite = 0;
   for (const acc of accounts ?? []) {
+    // Fără IBAN și fără nume de produs, rândul n-ar avea nicio identitate: la
+    // următoarea citire n-ar mai putea fi recunoscut și s-ar insera din nou.
+    // Pe 8 dec 2026 recitirea a creat exact așa două rânduri goale, „Cont".
+    const areIdentitate = Boolean(acc.account_id?.iban || (acc.details ?? acc.product ?? "").trim());
+    if (!areIdentitate) {
+      console.error(`Cont fără IBAN și fără nume (uid ${acc.uid ?? "—"}) — sărit`);
+      sarite += 1;
+      continue;
+    }
     const balRes = await ebFetch(`/accounts/${acc.uid}/balances`);
     const balBody = await balRes.json();
     const balance = balRes.ok ? pickBalance(balBody.balances ?? []) : null;
@@ -192,11 +202,15 @@ async function salveazaConturi(institutionId: string, accounts: Account[]) {
     let accountId: string;
     if (existingId) {
       // Doar ce vine de la bancă: numele și tipul rămân cum le-a lăsat omul
+      // `iban` și soldul se scriu doar când chiar au venit. Altfel o citire
+      // care nu le aduce le-ar șterge pe cele bune: pe 8 dec 2026 conturile
+      // ING au rămas fără IBAN exact așa, iar cu ele s-a pierdut și regula
+      // care recunoaște transferurile între conturile firmei.
       const { error } = await admin.from("bank_accounts").update({
         institution_id: institutionId,
         eb_account_uid: acc.uid,
-        iban,
-        current_balance: balance,
+        ...(iban ? { iban } : {}),
+        ...(balance !== null ? { current_balance: balance } : {}),
         updated_at: new Date().toISOString(),
       }).eq("id", existingId);
       if (error) throw error;
@@ -225,7 +239,7 @@ async function salveazaConturi(institutionId: string, accounts: Account[]) {
     }
   }
 
-  return (accounts ?? []).length;
+  return { scrise: (accounts ?? []).length - sarite, sarite };
 }
 
 type Account = {
@@ -264,6 +278,12 @@ async function conturiDinSesiune(sess: {
       continue;
     }
     const det = await res.json();
+    // Dacă nici detaliile nu aduc IBAN sau nume, nu avem ce scrie: un rând
+    // fără identitate nu poate fi recunoscut la următoarea citire.
+    if (!det?.account_id?.iban && !(det?.details ?? det?.product ?? "").trim()) {
+      console.error(`Detaliile contului ${uid} n-au adus nici IBAN, nici nume`);
+      continue;
+    }
     iesite.push({ ...det, uid });
   }
   return iesite;
@@ -332,14 +352,14 @@ async function handleCallback(code: string, state: string | null) {
   }
 
   const conturiSesiune = await conturiDinSesiune(session);
-  await salveazaConturi(institutionId, conturiSesiune);
+  const scrieri = await salveazaConturi(institutionId, conturiSesiune);
 
   await admin
     .from("bank_institutions")
     .update({ last_synced_at: new Date().toISOString() })
     .eq("id", institutionId);
 
-  return { ok: true, bank: bankName, accounts: conturiSesiune.length };
+  return { ok: true, bank: bankName, accounts: scrieri.scrise };
 }
 
 // Recitește conturile unei bănci deja conectate, din sesiunea ei Enable
@@ -363,7 +383,7 @@ async function recitesteConturile(banca: string | null) {
       continue;
     }
     const conturi = await conturiDinSesiune(sess);
-    await salveazaConturi(inst.id, conturi);
+    const scrieri = await salveazaConturi(inst.id, conturi);
     await admin
       .from("bank_institutions")
       .update({ last_synced_at: new Date().toISOString() })
@@ -375,8 +395,9 @@ async function recitesteConturile(banca: string | null) {
     const acces = (sess.access ?? {}) as { valid_until?: string; accounts?: unknown[] };
     rezultat.push({
       banca: inst.name,
-      conturi: conturi.length,
+      conturi: scrieri.scrise,
       chei: [
+        ...(scrieri.sarite ? [`sărite fără identitate=${scrieri.sarite}`] : []),
         `status=${sess.status ?? "—"}`,
         `autorizat=${sess.authorized ?? "—"}`,
         `inchis=${sess.closed ?? "nu"}`,
