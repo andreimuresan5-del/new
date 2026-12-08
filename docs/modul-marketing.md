@@ -36,6 +36,13 @@ Commit-urile de marketing care lipsesc din `claude/roluri-locatii`:
 - `f0425b8` preț pe fiecare fel principal; meniul se preia de la o săptămână la alta
 - `f6f8809` chatul își vede acțiunile din istoric
 
+**Actualizare 08.12.2026:** ramura `claude/dashboard-firma` (panoul firmei, publicată pe
+06.12) pornește din ultima versiune de marketing, deci le are pe toate. Pe 08.12, ramura de
+marketing a fost adusă la zi cu `claude/dashboard-firma` (fast-forward) și are în plus
+reparația casetei de scris din Chat (`ChatTab.tsx`): pe telefon, caseta stă deasupra barei de
+navigare fixe de jos din `Layout.tsx`. Bara are `md:hidden` și cam 60px; dacă îi schimbi
+înălțimea, schimbă și `bottom-[calc(3.75rem+…)]` din `ChatTab.tsx`.
+
 **Înainte de orice publicare din altă ramură, adu în ea `claude/wizardly-mendel-0anktt`
 (merge).** Altfel, publicarea șterge funcții pe care Bianca le folosește zilnic: salvarea
 automată a meniului, prețurile pe fiecare fel principal, regulile de lucru, ciornele.
@@ -43,8 +50,9 @@ automată a meniului, prețurile pe fiecare fel principal, regulile de lucru, ci
 ## 3. Ce e live acum (verificat 05.12.2026)
 
 **Vercel:** proiectul `astur-cp` (echipa `andrei24`), URL https://astur-cp.vercel.app.
-Se publică static: `npm run build` cu `VITE_LOGIN_MODE=email`, apoi `dist/` + `vercel.json`
-(rescriere SPA) urcate prin API. Nu e legat de un build automat din GitHub.
+**Se publică doar cu `scripts/publica.py`** (urcă `dist/` + funcțiile din `api/` + `vercel.json`),
+după `npm run build` cu `VITE_LOGIN_MODE=email`. Un upload doar cu `dist/` șterge funcțiile
+`api/agent/*` ale panoului firmei. Nu e legat de un build automat din GitHub.
 Pe același cont Vercel mai e proiectul **net-worth**: nu se atinge.
 
 **Supabase** (proiectul `yofkshosferlwknngdnm`): migrările de marketing aplicate pe live sunt

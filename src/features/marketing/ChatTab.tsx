@@ -144,7 +144,8 @@ export function ChatTab({ brand }: { brand: Brand }) {
         <div ref={bottom} />
       </div>
 
-      <div className="sticky bottom-0 space-y-2 bg-gray-50 py-2">
+      {/* pe telefon, deasupra barei de navigare fixe de jos (Layout); de la md în sus bara nu mai există */}
+      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 space-y-2 bg-gray-50 py-2 md:bottom-0">
         <div className="flex gap-2 overflow-x-auto pb-1">
           {QUICK.map((q) => (
             <button
