@@ -190,27 +190,38 @@ trebuie scrise pe textul **englez**, fiindcă de-acum încolo doar el mai intră
 | Piesă | Unde |
 |---|---|
 | Funcția care compune și urcă extrasul | `supabase/functions/extras-symbai/index.ts` |
-| Sarcina programată | `trig_01Xz5wLrAKx3T84X2soqb4Zn`, zilnic 06:36 Europe/Bucharest — **dezactivată**, vezi mai jos |
+| Sarcina programată | `trig_01Xz5wLrAKx3T84X2soqb4Zn`, zilnic 06:36 Europe/Bucharest, Opus 5.5, conector Symbaitest |
 | Sincronizarea care alimentează baza | `supabase/functions/sync-banca/index.ts`, cron `37 3 * * *` |
 
 Secretul funcției: `SYNC_CRON_SECRET` (antet `x-cron-secret`), același folosit
 de `sync-banca`. Alternativ, JWT-ul unui administrator.
 
-## Ce lipsește ca rutina să pornească
+## Conectorul se atașează din claude.ai, nu de aici
 
-Sarcina programată există, cu tot ce trebuie în ea, dar e **dezactivată**:
-sesiunile pornite de o sarcină creată din asistent nu primesc conectorul
-Symbai. Organizația nu permite atașarea lui din unealta de creare
-(`connectors` e respins), iar rularea de test a confirmat-o — sesiunea a avut
-Bash, Write, Read și nimic `mcp__Symbaitest__*`. Fără uneltele Symbai, pașii
-3, 5 și 7 nu se pot face.
+Sarcina a fost creată din asistent, iar unealta de creare nu poate atașa
+conectori: organizația respinge parametrul, și prima rulare de test a
+confirmat-o — sesiunea a primit Bash, Write și Read, niciun
+`mcp__Symbaitest__*`. Fără uneltele Symbai, pașii 3, 5 și 7 nu se pot face.
 
-Se rezolvă o singură dată, din claude.ai: deschizi sarcina „Import extras ING
-în Symbai”, atașezi conectorul Symbai și o reactivezi. Prompt-ul rămâne cel
-de aici.
+Se rezolvă o dată, din claude.ai: **Scheduled → sarcina → Edit → Advanced
+settings → Connectors → + Add connector → Symbaitest → Save changes**. Tot
+acolo se alege modelul (pus pe Opus 5.5: rutina are șapte verificări de făcut
+pe răspunsul preview-ului înainte să scrie ceva).
 
-Până atunci, importul se face la cerere: în orice conversație cu conectorul
-Symbai activ, pașii de mai sus durează un minut.
+După atașare, rularea de test a confirmat: uneltele Symbai disponibile, pasul
+1 a citit ancora corect (07.12, 2.925,02 lei, `linesAfterAnchor: 0`),
+verificarea automată de securitate n-a blocat niciun apel.
+
+### Rutina nu acceptă instrucțiuni din afară
+
+La testul pornit manual, sesiunea a **refuzat** textul trimis odată cu
+pornirea — l-a tratat ca date, nu ca instrucțiuni, fiindcă venea din afara
+prompt-ului stocat, și s-a oprit cum cerea pasul 2.
+
+Asta e comportamentul dorit: o rutină care scrie într-un sistem contabil nu
+trebuie să poată fi deturnată de un mesaj din exterior. Costul: nu se poate
+proba cu un prompt ad-hoc. Orice schimbare de pași se face editând prompt-ul
+rutinei.
 
 ## Capcane întâlnite
 
