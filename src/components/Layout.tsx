@@ -170,6 +170,13 @@ export function Layout() {
 
   const sus = owner ? SUS : [{ to: '/marketing', nume: 'Marketing', icoana: 'marketing' }]
   const jos = owner ? JOS : [{ to: '/marketing', nume: 'Marketing', icoana: 'marketing' }]
+  // O bară cu un singur buton, care duce unde ești deja, nu e navigație: e
+  // mobilă. Bianca are doar Marketing, iar pagina ei își poartă titlul și
+  // taburile proprii — bara de jos îi lua 96px din ecranul telefonului ca să
+  // nu-i ofere nicio destinație. Regula e pe lungimea listei, nu pe rol: un
+  // alt rol cu o singură pagină n-o să aibă nevoie de alt cod.
+  const areNavigatie = sus.length > 1
+  const areBaraDeJos = jos.length > 1
 
   return (
     <div className="min-h-svh">
@@ -199,6 +206,7 @@ export function Layout() {
         {/* De la 768px în sus. Pe o fereastră de laptop lată de 900px încap
             toate taburile, iar înainte rămânea doar bara de telefon. Dacă nu
             încap pe un rând, se rup pe două — niciunul nu dispare tăiat. */}
+        {areNavigatie && (
         <nav className="mx-auto hidden max-w-5xl flex-wrap gap-1 px-4 pb-2 sm:px-6 md:flex">
           {sus.map((m) => (
             <NavLink
@@ -218,11 +226,13 @@ export function Layout() {
           ))}
           {owner && SUB_MAI_MULT_LAPTOP.length > 0 && <MaiMultMeniu />}
         </nav>
+        )}
       </header>
 
       <main className="min-w-0"><Outlet /></main>
 
       {/* Bara de jos, pe telefon */}
+      {areBaraDeJos && (
       <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-[var(--linie)] bg-[var(--card)] pb-[env(safe-area-inset-bottom)] md:hidden">
         {jos.map((m) => (
           <NavLink
@@ -241,6 +251,7 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
+      )}
     </div>
   )
 }

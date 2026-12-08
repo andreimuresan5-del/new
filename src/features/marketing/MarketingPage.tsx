@@ -256,7 +256,7 @@ export function MarketingPage() {
   const brand = brands?.find((b) => b.id === brandId) ?? brands?.[0]
 
   return (
-    <div className="mx-auto max-w-2xl p-4 pb-24">
+    <div className="mx-auto max-w-2xl p-4 pb-10">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold text-gray-900">Marketing</h1>
         {brands && brands.length > 1 && (
