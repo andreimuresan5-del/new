@@ -6,6 +6,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
+import { citesteTot } from '../../lib/paginare'
 
 export interface Metrica {
   day: string
@@ -35,15 +36,23 @@ export function useMetrici(metrics: string[]) {
   return useQuery({
     queryKey: ['cfo_metrics', chei.join(',')],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('cfo_metrics')
-        .select('day, location_id, metric, value, unit, source')
-        .in('metric', chei)
-        .order('day', { ascending: true })
-        .limit(20000)
-      if (error) throw error
+      // Sortarea trebuie să fie totală, nu doar după zi: cheia tabelului e
+      // (day, location_id, metric), iar o zi are mai multe rânduri. Cu
+      // departajarea lipsă, ordinea dintre rândurile aceleiași zile nu e
+      // garantată de la o pagină la alta, și paginarea ar putea sări unele
+      // rânduri și dubla altele.
+      const data = await citesteTot<Omit<Metrica, 'value'> & { value: string | number }>(
+        (deLa, panaLa) => supabase
+          .from('cfo_metrics')
+          .select('day, location_id, metric, value, unit, source')
+          .in('metric', chei)
+          .order('day', { ascending: true })
+          .order('metric', { ascending: true })
+          .order('location_id', { ascending: true, nullsFirst: true })
+          .range(deLa, panaLa),
+      )
       // `numeric` vine ca text din Postgres; adunat ca atare, lipește cifrele.
-      return (data ?? []).map((m) => ({ ...m, value: Number(m.value) })) as Metrica[]
+      return data.map((m) => ({ ...m, value: Number(m.value) })) as Metrica[]
     },
   })
 }
@@ -52,12 +61,18 @@ export function useTinte() {
   return useQuery({
     queryKey: ['cfo_targets'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await citesteTot<Omit<Tinta, 'value' | 'warn_value' | 'crit_value'> & {
+        value: string | number | null
+        warn_value: string | number | null
+        crit_value: string | number | null
+      }>((deLa, panaLa) => supabase
         .from('cfo_targets')
         .select('period_start, period_end, location_id, metric, value, unit, warn_value, crit_value, note')
         .order('period_start', { ascending: false })
-      if (error) throw error
-      return (data ?? []).map((t) => ({
+        .order('metric', { ascending: true })
+        .order('location_id', { ascending: true, nullsFirst: true })
+        .range(deLa, panaLa))
+      return data.map((t) => ({
         ...t,
         value: t.value == null ? null : Number(t.value),
         warn_value: t.warn_value == null ? null : Number(t.warn_value),

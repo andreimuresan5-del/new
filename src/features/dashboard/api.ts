@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
+import { citesteTot } from '../../lib/paginare'
 
 export interface ZiFlux {
   zi: string
@@ -17,18 +18,29 @@ export function useFluxZilnic(zile = 30, conturi?: string[]) {
     queryKey: ['flux_zilnic', zile, (conturi ?? []).join(',')],
     queryFn: async () => {
       const de_la = new Date(Date.now() - zile * 86_400_000).toISOString().slice(0, 10)
-      let q = supabase
-        .from('bank_transactions')
-        .select('booking_date, direction, amount, currency')
-        .eq('status', 'booked')
-        .eq('is_internal', false)
-        .gte('booking_date', de_la)
-      if (conturi && conturi.length) q = q.in('account_id', conturi)
-      const { data, error } = await q.limit(5000)
-      if (error) throw error
+      // Se citește pe pagini: `.limit(5000)` nu ridica plafonul de 1.000 al
+      // Supabase, iar cererea n-avea nicio sortare — se alegeau 1.000 de
+      // rânduri oarecare din fereastră și încasările ieșeau mai mici decât
+      // erau. La ~30 de mișcări pe zi, 30 de zile ajungeau deja la plafon.
+      // Sortarea merge până la `id`, ca ordinea să fie totală (vezi paginare.ts).
+      const data = await citesteTot<{
+        booking_date: string; direction: string; amount: string | number; currency: string
+      }>((deLa, panaLa) => {
+        let q = supabase
+          .from('bank_transactions')
+          .select('booking_date, direction, amount, currency')
+          .eq('status', 'booked')
+          .eq('is_internal', false)
+          .gte('booking_date', de_la)
+        if (conturi && conturi.length) q = q.in('account_id', conturi)
+        return q
+          .order('booking_date', { ascending: true })
+          .order('id', { ascending: true })
+          .range(deLa, panaLa)
+      })
 
       const peZi = new Map<string, ZiFlux>()
-      for (const t of data ?? []) {
+      for (const t of data) {
         if (t.currency !== 'RON') continue
         const z = peZi.get(t.booking_date) ?? { zi: t.booking_date, intrari: 0, iesiri: 0 }
         if (t.direction === 'in') z.intrari += Number(t.amount)
@@ -56,14 +68,19 @@ export function useVariatieSold(zile = 7) {
     queryKey: ['variatie_sold', zile],
     queryFn: async () => {
       const de_la = new Date(Date.now() - zile * 86_400_000).toISOString()
-      const { data, error } = await supabase
+      // Sortat crescător și plafonat: odată ce istoricul depășește 1.000 de
+      // rânduri în fereastră, s-ar fi luat cele mai VECHI, iar „soldul de
+      // acum" ar fi fost de fapt unul stătut. Deci pe pagini.
+      const data = await citesteTot<{
+        account_id: string; balance: string | number; recorded_at: string
+      }>((deLa, panaLa) => supabase
         .from('bank_balances_history')
         .select('account_id, balance, recorded_at')
         .gte('recorded_at', de_la)
         .order('recorded_at', { ascending: true })
-        .limit(2000)
-      if (error) throw error
-      if (!data || data.length === 0) return null
+        .order('id', { ascending: true })
+        .range(deLa, panaLa))
+      if (data.length === 0) return null
 
       const primul = new Map<string, number>()
       const ultimul = new Map<string, number>()

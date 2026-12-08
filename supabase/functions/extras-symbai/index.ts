@@ -185,21 +185,41 @@ Deno.serve(async (req) => {
   if (!cont) return json({ error: "cont_necunoscut", iban }, 404);
 
   // Numai mișcări înregistrate: un extras nu conține autorizări în așteptare.
-  const { data: rânduri, error: eTx } = await admin
-    .from("bank_transactions")
-    .select(
-      "booking_date, direction, amount, currency, counterparty, counterparty_iban, " +
-        "description, reference, bank_code",
-    )
-    .eq("account_id", cont.id)
-    .eq("status", "booked")
-    .gte("booking_date", deLa)
-    .lte("booking_date", panaLa)
-    .order("booking_date", { ascending: true })
-    .order("reference", { ascending: true })
-    .limit(5000);
-  if (eTx) return json({ error: "tranzacții_eroare", detalii: eTx.message }, 500);
-  if (!rânduri || rânduri.length === 0) {
+  //
+  // Se citește pe pagini. PostgREST taie orice răspuns la `max_rows` (1.000 pe
+  // proiectul ăsta), iar `.limit(5000)` nu ridică plafonul — îl coboară doar
+  // dacă e mai mic. O zi are ~30 de mișcări, deci un extras obișnuit încape;
+  // dar o recuperare după o pauză mai lungă, sau încă o bancă legată, ar fi
+  // tăiat rânduri în tăcere. Controlul de sold ar fi prins-o și importul ar fi
+  // fost refuzat — adică oprire, nu dezastru — dar tot n-ar fi mers.
+  //
+  // Sortarea e totală (zi, apoi referință, care e unică pe cont), altfel
+  // ordinea dintre paginile succesive n-ar fi garantată.
+  const PAGINA = 1000;
+  const rânduri: Record<string, string | null>[] = [];
+  for (let start = 0; ; start += PAGINA) {
+    const { data, error: eTx } = await admin
+      .from("bank_transactions")
+      .select(
+        "booking_date, direction, amount, currency, counterparty, counterparty_iban, " +
+          "description, reference, bank_code",
+      )
+      .eq("account_id", cont.id)
+      .eq("status", "booked")
+      .gte("booking_date", deLa)
+      .lte("booking_date", panaLa)
+      .order("booking_date", { ascending: true })
+      .order("reference", { ascending: true })
+      .range(start, start + PAGINA - 1);
+    if (eTx) return json({ error: "tranzacții_eroare", detalii: eTx.message }, 500);
+    const bucata = data ?? [];
+    rânduri.push(...bucata as Record<string, string | null>[]);
+    if (bucata.length < PAGINA) break;
+    if (rânduri.length >= 100_000) {
+      return json({ error: "prea_multe_rânduri", rânduri: rânduri.length }, 422);
+    }
+  }
+  if (rânduri.length === 0) {
     return json({ gol: true, iban, perioada: `${deLa} … ${panaLa}`, rânduri: 0 });
   }
 
