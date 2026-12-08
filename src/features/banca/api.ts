@@ -134,10 +134,13 @@ export function useAspsps(enabled: boolean) {
 
 export function useStartAuth() {
   return useMutation({
-    mutationFn: async (input: { aspsp: Aspsp }) => {
+    mutationFn: async (input: { aspsp: Aspsp; ibans?: string[] }) => {
       const res = await callBanca<{ url: string }>({
         action: 'auth',
         aspsp: { name: input.aspsp.name, country: input.aspsp.country },
+        // Unele bănci dau consimțământ pe nimic dacă nu le ceri conturile
+        // anume, chiar dacă omul le bifează la ele pe site.
+        ibans: input.ibans ?? [],
         // Conturile firmei, nu ale unei persoane fizice.
         psu_type: 'business',
         max_validity: input.aspsp.maximum_consent_validity,

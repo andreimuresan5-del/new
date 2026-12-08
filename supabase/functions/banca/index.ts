@@ -89,16 +89,28 @@ async function startAuth(
   psuType: string,
   maxValidity: number,
   redirectUrl: string,
+  ibans: string[] = [],
 ) {
   // Cerem cât dă banca, nu mai mult. Data reală a expirării vine oricum înapoi
   // din sesiune, în access.valid_until, și pe aia o ținem.
   const validSeconds = Math.min(Number(maxValidity) || MAX_CONSENT_DAYS, MAX_CONSENT_DAYS);
   const state = crypto.randomUUID();
 
+  // Conturile cerute anume, când le știm.
+  //
+  // Pe 8 dec 2026, Banca Transilvania a întors o sesiune AUTHORIZED, deschisă,
+  // valabilă șase luni — și goală, deși la bancă fuseseră bifate două conturi.
+  // Îi ceruserăm doar o dată de expirare, fără niciun cont: `access.accounts`
+  // lipsea din cerere, iar consimțământul a ieșit pe nimic. ING nu are nevoie
+  // de lista asta; alte bănci, da. Când lipsește, cerem ca până acum.
+  const curate = ibans.map((x) => x.replace(/\s/g, "").toUpperCase()).filter(Boolean);
   const res = await ebFetch("/auth", {
     method: "POST",
     body: JSON.stringify({
-      access: { valid_until: new Date(Date.now() + validSeconds * 1000).toISOString() },
+      access: {
+        valid_until: new Date(Date.now() + validSeconds * 1000).toISOString(),
+        ...(curate.length ? { accounts: curate.map((iban) => ({ iban })) } : {}),
+      },
       aspsp,
       state,
       redirect_url: redirectUrl,
@@ -401,6 +413,7 @@ Deno.serve(async (req) => {
           body.psu_type ?? "business",
           body.max_validity,
           body.redirect_url,
+          Array.isArray(body.ibans) ? body.ibans.map(String) : [],
         ));
       case "callback":
         return json(await handleCallback(body.code, body.state ?? null));

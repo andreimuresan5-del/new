@@ -7,6 +7,7 @@ const ALE_NOASTRE = ['Banca Transilvania', 'BRD', 'ING']
 
 export function BankPickerDialog({ onClose }: { onClose: () => void }) {
   const [toate, setToate] = useState(false)
+  const [ibanuri, setIbanuri] = useState('')
   const { data: aspsps, isLoading, error } = useAspsps(true)
   const startAuth = useStartAuth()
 
@@ -16,7 +17,10 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
 
   async function conecteaza(aspsp: Aspsp) {
     try {
-      const url = await startAuth.mutateAsync({ aspsp })
+      const url = await startAuth.mutateAsync({
+        aspsp,
+        ibans: ibanuri.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean),
+      })
       window.location.href = url
     } catch {
       /* eroarea se afișează mai jos */
@@ -51,6 +55,24 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
             {String((startAuth.error as Error).message)}
           </p>
         )}
+
+        {/* Transilvania a dat pe 8 dec 2026 un consimțământ valabil și gol,
+            deși conturile fuseseră bifate la ea pe site: nu-i ceruserăm niciun
+            cont anume. Unde se întâmplă asta, se scriu aici IBAN-urile. */}
+        <label className="mt-5 block text-sm">
+          <span className="block text-[var(--text-2)]">IBAN-uri (doar dacă banca le cere)</span>
+          <textarea
+            value={ibanuri}
+            onChange={(e) => setIbanuri(e.target.value)}
+            rows={2}
+            placeholder="RO60BTRLRONCRT0504814901"
+            className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2 font-mono text-sm"
+          />
+          <span className="mt-1 block text-xs text-[var(--text-3)]">
+            Lasă gol la ING. La Banca Transilvania, scrie conturile firmei, unul pe rând: fără
+            ele, banca dă acces „la nimic", chiar dacă le bifezi la ea pe site.
+          </span>
+        </label>
 
         <ul className="mt-5 space-y-2">
           {lista.map((a) => (
