@@ -356,9 +356,25 @@ async function recitesteConturile(banca: string | null) {
       .from("bank_institutions")
       .update({ last_synced_at: new Date().toISOString() })
       .eq("id", inst.id);
-    // Cheile sesiunii, ca să se vadă unde stau conturile când lista vine goală.
-    // Doar numele câmpurilor, niciodată conținutul: acolo sunt jetoane.
-    rezultat.push({ banca: inst.name, conturi: conturi.length, chei: Object.keys(sess ?? {}) });
+    // Starea sesiunii, când lista de conturi vine goală: spune dacă
+    // autorizarea s-a terminat, dacă sesiunea e închisă și pe ce conturi s-a
+    // dat consimțământul. Doar câmpuri de stare — niciun jeton, niciun hash
+    // de persoană.
+    const acces = (sess.access ?? {}) as { valid_until?: string; accounts?: unknown[] };
+    rezultat.push({
+      banca: inst.name,
+      conturi: conturi.length,
+      chei: [
+        `status=${sess.status ?? "—"}`,
+        `autorizat=${sess.authorized ?? "—"}`,
+        `inchis=${sess.closed ?? "nu"}`,
+        `psu=${sess.psu_type ?? "—"}`,
+        `accounts=${(sess.accounts ?? []).length}`,
+        `accounts_data=${(sess.accounts_data ?? []).length}`,
+        `access.accounts=${acces.accounts ? acces.accounts.length : "lipsă"}`,
+        `valabil=${acces.valid_until ?? "—"}`,
+      ],
+    });
   }
   return { ok: true, banci: rezultat };
 }
