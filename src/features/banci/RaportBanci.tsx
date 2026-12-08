@@ -3,6 +3,7 @@
 // Tabelul de conturi e primul lucru: întrebarea „câți bani avem" se pune
 // înaintea oricărei alteia, iar răspunsul nu e soldul primit de la bancă.
 
+import { Link } from 'react-router-dom'
 import { Markdown } from '../cfo/Markdown'
 import { CasetaMica, Lipsa } from '../cfo/bucati'
 import { perioada as perioadaScrisa } from '../cfo/ui'
@@ -39,9 +40,18 @@ export function RaportBanci() {
     <>
       {/* 1. Conturile și banii proprii */}
       <section className="mt-6">
-        <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-          Conturi și bani proprii
-        </h2>
+        {/* Legătura spre pagina conturilor stă aici, lângă tabelul lor. Raportul
+            agentului a împins tabloul de conturi la 2000px de capul paginii, iar
+            butonul „Leagă o bancă" — singurul loc de unde se adaugă o bancă — a
+            rămas la două ecrane și jumătate de derulare. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+            Conturi și bani proprii
+          </h2>
+          <Link to="/banca/conturi" className="text-sm font-medium text-[var(--text-2)] underline hover:text-[var(--text)]">
+            Conturi bancare · leagă o bancă
+          </Link>
+        </div>
         <div className="mt-2.5 grid gap-3 lg:grid-cols-3">
           <div className="min-w-0 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4 lg:col-span-2">
             {d.fonduri ? (
