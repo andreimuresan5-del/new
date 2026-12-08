@@ -17,6 +17,12 @@
 //
 // De aceea: se citește pe pagini până vine una neplină.
 //
+// `Max rows` al proiectului rămâne 1.000, intenționat. L-am ridicat o dată la
+// 50.000 și l-am pus la loc: cu paginarea de aici nu mai e necesar, iar
+// plafonul mic e tocmai plasa care face o citire nepaginată să se vadă
+// repede. Ridicat, aceeași greșeală ar trece neobservată până la 50.000 de
+// rânduri. Deci: citire nouă dintr-un tabel care crește → trece pe aici.
+//
 // ATENȚIE la sortare. Paginarea cere o ordine TOTALĂ, nu doar „după zi": dacă
 // mai multe rânduri au aceeași valoare pe coloana de sortare, ordinea dintre
 // ele nu e garantată de la o pagină la alta, și paginarea poate sări unele
