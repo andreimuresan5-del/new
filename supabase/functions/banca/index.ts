@@ -224,6 +224,39 @@ type Account = {
   account_id?: { iban?: string };
 };
 
+// Conturile unei sesiuni Enable Banking, de unde le pune banca.
+//
+// ING le trimite întregi în `accounts`. Banca Transilvania trimite `accounts`
+// GOL și pune aceleași conturi în `accounts_data` — de-aceea pe 8 dec 2026 s-a
+// conectat cu sesiune validă și zero conturi, fără nicio eroare. Unele bănci
+// trimit în `accounts` doar identificatori, caz în care detaliile se cer
+// separat. Le acoperim pe toate trei, în ordinea asta.
+async function conturiDinSesiune(sess: {
+  accounts?: unknown[];
+  accounts_data?: Account[];
+}): Promise<Account[]> {
+  if (sess.accounts_data?.length) return sess.accounts_data;
+
+  const brute = sess.accounts ?? [];
+  const iesite: Account[] = [];
+  for (const x of brute) {
+    if (x && typeof x === "object") {
+      iesite.push(x as Account);
+      continue;
+    }
+    // Doar identificatorul: detaliile se cer separat.
+    const uid = String(x);
+    const res = await ebFetch(`/accounts/${uid}/details`);
+    if (!res.ok) {
+      console.error(`Detaliile contului ${uid} n-au venit: HTTP ${res.status}`);
+      continue;
+    }
+    const det = await res.json();
+    iesite.push({ ...det, uid });
+  }
+  return iesite;
+}
+
 async function handleCallback(code: string, state: string | null) {
   if (!state) throw new Error("Lipsește state — reia conectarea din aplicație");
 
@@ -286,14 +319,15 @@ async function handleCallback(code: string, state: string | null) {
     institutionId = created.id;
   }
 
-  await salveazaConturi(institutionId, session.accounts ?? []);
+  const conturiSesiune = await conturiDinSesiune(session);
+  await salveazaConturi(institutionId, conturiSesiune);
 
   await admin
     .from("bank_institutions")
     .update({ last_synced_at: new Date().toISOString() })
     .eq("id", institutionId);
 
-  return { ok: true, bank: bankName, accounts: (session.accounts ?? []).length };
+  return { ok: true, bank: bankName, accounts: conturiSesiune.length };
 }
 
 // Recitește conturile unei bănci deja conectate, din sesiunea ei Enable
@@ -316,7 +350,7 @@ async function recitesteConturile(banca: string | null) {
       rezultat.push({ banca: inst.name, conturi: -1, chei: [String(sess?.message ?? res.status)] });
       continue;
     }
-    const conturi: Account[] = sess.accounts ?? [];
+    const conturi = await conturiDinSesiune(sess);
     await salveazaConturi(inst.id, conturi);
     await admin
       .from("bank_institutions")
