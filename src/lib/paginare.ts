@@ -17,11 +17,13 @@
 //
 // De aceea: se citește pe pagini până vine una neplină.
 //
-// `Max rows` al proiectului rămâne 1.000, intenționat. L-am ridicat o dată la
-// 50.000 și l-am pus la loc: cu paginarea de aici nu mai e necesar, iar
-// plafonul mic e tocmai plasa care face o citire nepaginată să se vadă
-// repede. Ridicat, aceeași greșeală ar trece neobservată până la 50.000 de
-// rânduri. Deci: citire nouă dintr-un tabel care crește → trece pe aici.
+// `Max rows` al proiectului e 50.000, ales de Andrei. Paginarea de aici
+// funcționează la orice plafon — pagina rămâne de 1.000 indiferent de el.
+//
+// Ce se pierde cu plafonul ridicat: plafonul mic era plasa care făcea o citire
+// nepaginată să se vadă repede, la 1.000 de rânduri. Acum o astfel de greșeală
+// trece neobservată până la 50.000. Deci regula trebuie ținută de mână:
+// citire nouă dintr-un tabel care crește → trece pe aici.
 //
 // ATENȚIE la sortare. Paginarea cere o ordine TOTALĂ, nu doar „după zi": dacă
 // mai multe rânduri au aceeași valoare pe coloana de sortare, ordinea dintre
