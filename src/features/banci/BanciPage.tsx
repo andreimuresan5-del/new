@@ -282,19 +282,45 @@ export function BanciNivel2Conturi() {
   const [manualDeschis, setManualDeschis] = useState(false)
 
   // Întoarcerea de la bancă aterizează aici, cu `code` și `state` în adresă.
+  //
+  // Sau fără. O bancă poate întoarce o eroare (consimțământ refuzat, sesiune
+  // expirată la ea, autentificare abandonată), ori poate reveni fără cod. Până
+  // pe 8 dec 2026 astea erau ignorate în tăcere și omul rămânea fără niciun
+  // mesaj — tot ce știa era că „nu merge".
   const code = params.get('code')
   const state = params.get('state')
+
+  // Se citește o singură dată, la montare: adresa se curăță imediat după, iar
+  // mesajul trebuie să rămână pe ecran.
+  const [intoarcereRea] = useState<string | null>(() => {
+    const eroare = params.get('error')
+    if (eroare) {
+      const detaliu = params.get('error_description') ?? params.get('error_message')
+      return detaliu ? `${eroare} — ${detaliu}` : eroare
+    }
+    if (params.get('state') && !params.get('code')) {
+      return 'banca a revenit fără cod de autorizare'
+    }
+    return null
+  })
+
   const tratat = useRef(false)
   useEffect(() => {
-    if (!code || !state || tratat.current) return
-    tratat.current = true
-    finishAuth.mutate({ code, state }, {
-      onSettled: () => {
-        params.delete('code')
-        params.delete('state')
-        setParams(params, { replace: true })
-      },
-    })
+    if (tratat.current) return
+    const curata = () => {
+      const p = new URLSearchParams(params)
+      for (const k of ['code', 'state', 'error', 'error_description', 'error_message']) p.delete(k)
+      setParams(p, { replace: true })
+    }
+    if (code && state) {
+      tratat.current = true
+      finishAuth.mutate({ code, state }, { onSettled: curata })
+      return
+    }
+    if (params.get('error') || state) {
+      tratat.current = true
+      curata()
+    }
   }, [code, state, finishAuth, params, setParams])
 
   return (
@@ -353,6 +379,11 @@ export function BanciNivel2Conturi() {
         </p>
       )}
 
+      {intoarcereRea && (
+        <p className="mt-4 rounded-md bg-[var(--grav-fundal)] p-3 text-sm text-[var(--grav-text)]">
+          Conectarea nu s-a făcut: {intoarcereRea}. Nimic nu s-a salvat — poți încerca din nou.
+        </p>
+      )}
       {finishAuth.isPending && (
         <p className="mt-4 rounded-md bg-black/[0.03] p-3 text-sm text-[var(--text-2)]">Se finalizează conectarea…</p>
       )}

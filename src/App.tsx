@@ -29,7 +29,12 @@ function Home() {
   // Întoarcerea de la bancă aterizează pe rădăcină, pentru că aia e adresa
   // înregistrată la Enable Banking. O trimitem mai departe la pagina de bănci,
   // care știe ce să facă cu ea.
-  if (params.get('code') && params.get('state')) {
+  //
+  // Se trimite ORICE întoarcere, nu doar cea reușită. Până pe 8 dec 2026 se
+  // cerea `code` ȘI `state`: dacă banca întorcea o eroare, sau se întorcea
+  // fără cod, condiția cădea și omul ateriza pe Acasă ca și cum n-ar fi făcut
+  // nimic. Așa a arătat BRD — „nu merge", fără niciun mesaj, nicăieri.
+  if (params.get('state') || params.get('error')) {
     return <Navigate to={`/banca/conturi?${params.toString()}`} replace />
   }
 
