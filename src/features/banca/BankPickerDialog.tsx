@@ -3,7 +3,16 @@ import { useAspsps, useStartAuth, type Aspsp } from './api'
 
 // Băncile la care firma are conturi. Restul listei (28 de poziții pentru România,
 // multe fintech-uri) se vede doar dacă omul cere, ca să nu caute printre ele.
+//
+// Potrivirea e pe început de nume, nu pe egalitate: furnizorul listează băncile
+// cu numele lor comercial complet, iar o bancă scrisă acolo „BRD - Groupe
+// Société Générale" n-ar fi apărut deloc la o comparație exactă cu „BRD”.
 const ALE_NOASTRE = ['Banca Transilvania', 'BRD', 'ING']
+
+function eAnoastra(nume: string): boolean {
+  const n = nume.trim().toLowerCase()
+  return ALE_NOASTRE.some((x) => n.startsWith(x.toLowerCase()))
+}
 
 export function BankPickerDialog({ onClose }: { onClose: () => void }) {
   const [toate, setToate] = useState(false)
@@ -12,7 +21,7 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
   const startAuth = useStartAuth()
 
   const lista = (aspsps ?? []).filter((a) =>
-    toate ? (a.psu_types ?? []).includes('business') : ALE_NOASTRE.includes(a.name),
+    toate ? (a.psu_types ?? []).includes('business') : eAnoastra(a.name),
   )
 
   async function conecteaza(aspsp: Aspsp) {
@@ -56,9 +65,11 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
 
-        {/* Transilvania a dat pe 8 dec 2026 un consimțământ valabil și gol,
-            deși conturile fuseseră bifate la ea pe site: nu-i ceruserăm niciun
-            cont anume. Unde se întâmplă asta, se scriu aici IBAN-urile. */}
+        {/* Transilvania a dat pe 8 dec 2026 două consimțăminte valabile și goale,
+            deși conturile fuseseră bifate la ea pe site. A doua oară i-am cerut
+            explicit conturile după IBAN — același rezultat, zero conturi. Deci
+            câmpul ăsta NU rezolvă problema BT; o lăsăm fiindcă altă bancă poate
+            avea nevoie de ea, dar fără să promitem că repară ceva. */}
         <label className="mt-5 block text-sm">
           <span className="block text-[var(--text-2)]">IBAN-uri (doar dacă banca le cere)</span>
           <textarea
@@ -69,8 +80,8 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
             className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2 font-mono text-sm"
           />
           <span className="mt-1 block text-xs text-[var(--text-3)]">
-            Lasă gol la ING. La Banca Transilvania, scrie conturile firmei, unul pe rând: fără
-            ele, banca dă acces „la nimic", chiar dacă le bifezi la ea pe site.
+            Lasă gol. La ING și la BRD nu e nevoie. La Banca Transilvania am încercat și cu
+            IBAN-urile scrise aici: banca dă tot acces „la nimic", deci nu ele sunt problema.
           </span>
         </label>
 
@@ -114,8 +125,9 @@ export function BankPickerDialog({ onClose }: { onClose: () => void }) {
         )}
 
         <p className="mt-5 border-t border-[var(--linie)] pt-4 text-xs text-[var(--text-3)]">
-          ProCredit nu e acoperit de furnizorul nostru de open banking — pentru contul de acolo
-          rămâne extrasul manual.
+          ProCredit nu e acoperit de furnizorul nostru de open banking, iar contul de trezorerie
+          nu are open banking deloc — pentru ele rămâne extrasul manual. Banca Transilvania dă
+          consimțământ valabil, dar fără niciun cont; e la ei, nu la noi.
         </p>
       </div>
     </div>
