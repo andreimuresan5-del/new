@@ -10,6 +10,8 @@ import { perioada as perioadaScrisa } from '../cfo/ui'
 import { GraficLinie } from './GraficLinie'
 import { GraficFlux } from './GraficFlux'
 import { useRaportBanci, type CasetaCuRaport } from './raportApi'
+import { useFonduriProprii, vechimeaSumeiTrase } from './api'
+import { useAccounts } from '../banca/api'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
@@ -27,7 +29,20 @@ function Sursa({ x }: { x: CasetaCuRaport }) {
 
 export function RaportBanci() {
   const d = useRaportBanci()
+  const proprii = useFonduriProprii()
+  const conturi = useAccounts()
   const linia = d.linia
+
+  // Cifra mare vine din CONTURI, nu din caseta agentului. Caseta e un text
+  // înghețat la data raportului; banca se sincronizează în fiecare noapte.
+  // Pe 08.12 caseta spunea încă −452 lei, din 06.12, în timp ce soldul real
+  // urcase cu 18k — adică pagina arăta bani proprii negativi când nu mai erau.
+  const sincronizat = (conturi.data ?? [])
+    .map((a) => a.updated_at)
+    .filter(Boolean)
+    .sort()
+    .pop()
+  const vechime = vechimeaSumeiTrase(linia)
   const limita = linia?.limit_amount ?? null
   const trasa = linia?.balance ?? null
   const folosit = limita && trasa != null ? (trasa / limita) * 100 : null
@@ -57,6 +72,14 @@ export function RaportBanci() {
             {d.fonduri ? (
               <>
                 <Markdown text={d.fonduri.c.details_md ?? ''} />
+                <p className="mt-3 border-t border-[var(--linie)] pt-3 text-sm text-[var(--text-2)]">
+                  Tabelul e din raportul agentului, cu soldurile de atunci. De la bancă, acum:{' '}
+                  {(conturi.data ?? []).filter((a) => a.current_balance != null).map((a, i) => (
+                    <span key={a.id} className="cifre">
+                      {i > 0 && ' · '}{a.name} {nr0.format(Math.round(a.current_balance!))}
+                    </span>
+                  ))}.
+                </p>
                 <Sursa x={d.fonduri} />
               </>
             ) : (
@@ -70,11 +93,25 @@ export function RaportBanci() {
             <p className="text-[13px] text-[var(--text-2)]">Bani proprii</p>
             <p
               className="cifre mt-1.5 text-[32px] font-bold leading-none tracking-tight"
-              style={{ color: d.fonduri && d.fonduri.c.value < 0 ? 'var(--grav-text)' : 'var(--text)' }}
+              style={{ color: proprii.valoare < 0 ? 'var(--grav-text)' : 'var(--text)' }}
             >
-              {d.fonduri ? lei(d.fonduri.c.value) : 'fără date încă'}
+              {proprii.seIncarca ? '—' : lei(proprii.valoare)}
             </p>
-            {d.fonduri && <p className="mt-2 text-sm text-[var(--text)]">{d.fonduri.c.verdict}</p>}
+            {sincronizat && (
+              <p className="mt-1.5 text-xs text-[var(--text-3)]">
+                din conturi, sincronizate {new Date(sincronizat).toLocaleString('ro-RO', {
+                  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+                })}
+              </p>
+            )}
+            {d.fonduri && (
+              <p className="mt-2 text-sm text-[var(--text-2)]">
+                {d.fonduri.c.verdict}
+                <span className="text-[var(--text-3)]">
+                  {' '}— din raportul de {perioadaScrisa(d.fonduri.raport.period_start, d.fonduri.raport.period_end)}
+                </span>
+              </p>
+            )}
 
             {limita != null && trasa != null && folosit != null && (
               <div className="mt-4 border-t border-[var(--linie)] pt-3">
@@ -94,6 +131,13 @@ export function RaportBanci() {
                     }}
                   />
                 </div>
+                {/* Suma trasă e scrisă de mână: dacă s-a mai tras între timp,
+                    fondurile proprii de deasupra sunt greșite cu exact atât. */}
+                <p className={`mt-2 text-xs ${vechime.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
+                  Suma trasă e scrisă de mână, la {vechime.zi ? vechime.zi.split('-').reverse().join('.') : '—'}
+                  {vechime.zile != null && vechime.zile > 0 && ` · acum ${vechime.zile} ${vechime.zile === 1 ? 'zi' : 'zile'}`}.
+                  {' '}<Link to="/tinte" className="underline">Actualizeaz-o</Link>.
+                </p>
               </div>
             )}
           </div>
