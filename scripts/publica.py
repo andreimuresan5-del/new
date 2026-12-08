@@ -1,6 +1,24 @@
-import base64, json, pathlib
+"""Împachetează aplicația pentru Vercel și scrie /tmp/vdeploy.json.
+
+CONSTRUIEȘTE ÎNTÂI. Scriptul doar împacheta `dist/`, iar `dist/` nu e în git:
+pe 8 dec 2026 s-au publicat astfel, una după alta, patru versiuni cu un
+`dist/` vechi de opt ore. Totul părea în regulă — tsc trecea, Vercel zicea
+READY — dar codul publicat era cel vechi, iar reparația raportată de om nu se
+vedea. Opt ore de căutat în partea greșită.
+
+Deci build-ul se face aici, nu ține de memoria celui care publică.
+"""
+
+import base64, json, pathlib, subprocess, sys
 
 root = pathlib.Path('/home/user/new')
+
+print('se construiește…', flush=True)
+gata = subprocess.run(['npm', 'run', 'build'], cwd=root, capture_output=True, text=True)
+if gata.returncode != 0:
+    sys.stderr.write(gata.stdout[-3000:] + gata.stderr[-3000:])
+    raise SystemExit('Build eșuat: nu se publică nimic.')
+
 files = []
 
 def add(served, path):
