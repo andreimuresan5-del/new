@@ -10,7 +10,8 @@ import { perioada as perioadaScrisa } from '../cfo/ui'
 import { GraficLinie } from './GraficLinie'
 import { GraficFlux } from './GraficFlux'
 import { useRaportBanci, type CasetaCuRaport } from './raportApi'
-import { useFonduriProprii, vechimeaSumeiTrase } from './api'
+import { useFonduriProprii, useSumaTrasaING } from './api'
+import { SumaTrasaText } from './SumaTrasa'
 import { useAccounts } from '../banca/api'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
@@ -42,9 +43,11 @@ export function RaportBanci() {
     .filter(Boolean)
     .sort()
     .pop()
-  const vechime = vechimeaSumeiTrase(linia)
+  const sumaTrasa = useSumaTrasaING()
   const limita = linia?.limit_amount ?? null
-  const trasa = linia?.balance ?? null
+  // Suma trasă nu mai e cifra scrisă de om: vine din metricul agentului, ori
+  // se deduce din soldul primit de la ING. Vezi useSumaTrasaING.
+  const trasa = sumaTrasa.valoare
   const folosit = limita && trasa != null ? (trasa / limita) * 100 : null
 
   if (d.seIncarca) {
@@ -131,12 +134,10 @@ export function RaportBanci() {
                     }}
                   />
                 </div>
-                {/* Suma trasă e scrisă de mână: dacă s-a mai tras între timp,
-                    fondurile proprii de deasupra sunt greșite cu exact atât. */}
-                <p className={`mt-2 text-xs ${vechime.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
-                  Suma trasă e scrisă de mână, la {vechime.zi ? vechime.zi.split('-').reverse().join('.') : '—'}
-                  {vechime.zile != null && vechime.zile > 0 && ` · acum ${vechime.zile} ${vechime.zile === 1 ? 'zi' : 'zile'}`}.
-                  {' '}<Link to="/tinte" className="underline">Actualizeaz-o</Link>.
+                {/* De unde vine cifra schimbă cât te poți baza pe ea, deci se
+                    spune de fiecare dată, nu doar când e veche. */}
+                <p className={`mt-2 text-xs ${sumaTrasa.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
+                  <SumaTrasaText t={sumaTrasa} />
                 </p>
               </div>
             )}

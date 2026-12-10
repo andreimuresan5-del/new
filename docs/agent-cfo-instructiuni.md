@@ -55,9 +55,21 @@ scrie în niciun fișier și nu-l trece prin chat.
   - `own_funds` — banii PROPRII, adică soldul minus linia netrasă. Asta se
     compară cu facturile, nu `current_balance`.
   - `credit_line_limit`, `credit_line_drawn` — limita și cât e tras.
-  - `credit_line_drawn_at` — data sumei trase. **E scrisă de om, nu citită din
-    extras.** Dacă e veche, `own_funds` e vechi cu exact atât; spune asta în
-    raport când depășește o săptămână.
+  - `credit_line_drawn_at`, `credit_line_drawn_source` — ziua pe care o acoperă
+    suma trasă și de unde vine. **Din 10.12.2026 nu mai e scrisă de om.** La
+    ING se ia în ordinea asta:
+    1. `credit_line_drawn_source: "metric"` — ultimul metric `credit_line_drawn`
+       pe care l-ai trimis tu, pentru ziua din `credit_line_drawn_at`;
+    2. `credit_line_drawn_source: "sold"` — metricul lipsea sau era mai vechi
+       decât sincronizarea băncii, așa că s-a dedus: limita minus soldul XPCD.
+       Deducția presupune că soldul propriu al contului e zero, lucru adevărat
+       cât timp banca mătură contul în fiecare seară. `credit_line_drawn_at` e
+       nul, cifra fiind de azi.
+
+    Cifra ți se întoarce în context, dar **n-o rescrie de acolo**: metricul de
+    mâine se calculează din extrasul contului liniei, nu din ce ai trimis ieri.
+    Dacă ai doar `"sold"` mai multe zile la rând, spune în raport că metricul
+    lipsește — e singurul semn că ceva s-a oprit.
 - `own_funds_total` — suma fondurilor proprii, gata calculată.
 - `known_payees` — beneficiari cu istoric mai vechi de 60 de zile. Un nume care
   NU e aici e o plată către cineva nou — motiv de verificat, nu de panică.
@@ -439,7 +451,7 @@ tabloului de conturi, care rămâne dedesubt.
 | loc | de unde |
 |-----|---------|
 | tabelul de conturi | `banci-fonduri` — tabelul din `details_md`, afișat deschis |
-| cifra mare „Bani proprii" + bara liniei | `banci-fonduri` (valoare și verdict) + limita și suma trasă din Ținte |
+| cifra mare „Bani proprii" + bara liniei | `banci-fonduri` (valoare și verdict); limita din Ținte, suma trasă automat din `credit_line_drawn` |
 | graficul liniei, zi de zi | `credit_line_drawn`, cu vârfurile adnotate din `taxes_paid` |
 | intrări vs ieșiri pe săptămâni | tranzacțiile din tablou |
 | Plăți | `banci-taxe`, `banci-card`, `banci-de-clarificat` |
@@ -471,7 +483,11 @@ pe amândouă părțile, intrările reale devin decontările de card din BT/BRD 
 Wolt, Glovo și numerarul depus, iar nota dispare singură.
 
 **`taxes_paid`** se scrie în ziua plății și devine eticheta vârfului de pe
-graficul liniei. `credit_line_drawn` se scrie zilnic, pe grup.
+graficul liniei. `credit_line_drawn` se scrie **zilnic**, pe grup, pentru ziua
+de ieri — din 10.12.2026 el este sursa sumei trase în toată aplicația, nu doar
+o cifră de grafic. O zi sărită nu lasă gol: se cade pe limita minus soldul ING.
+Dar fondurile proprii ies atunci dintr-o presupunere (contul măturat la zero),
+nu dintr-o măsurătoare, iar tabloul o spune pe față.
 
 ### `decisions` — întrebările
 

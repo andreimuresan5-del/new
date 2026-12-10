@@ -4,6 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../auth/AuthContext'
 import { DATORII, useAccounts, useInstitutions } from '../banca/api'
+import { ultima, useMetrici, ziua } from '../metrici/api'
+import { alegeSumaTrasa, soldPropriu, type AlegereSumaTrasa } from './sumaTrasa'
+
+// Re-exportate de aici fiindcă restul aplicației le cere din `./api`.
+export { alegeSumaTrasa, soldPropriu, zileIntre } from './sumaTrasa'
+export type { AlegereSumaTrasa, SursaSumeiTrase } from './sumaTrasa'
 
 export type FelCredit = 'credit_termen_lung' | 'linie_credit' | 'leasing'
 
@@ -132,27 +138,58 @@ export function rataEInPericol(c: Credit, baniInConturi: number): boolean {
   return zile <= 3 && baniInConturi < c.monthly_payment
 }
 
-// Soldul propriu al unui cont curent, când banca are linie de credit legată.
-//
-// ING trimite UN SINGUR sold, de tip XPCD („Expected balance"), și acela
-// include linia netrasă: 405k pe ecran sunt aproape în întregime credit
-// neatins, nu bani ai firmei. Nu există câmp separat în API — verificat pe
-// 06.12.2026, răspunsul conține o singură intrare.
-//
-// Deci soldul propriu se DEDUCE: afișat − (limită − folosit). E o deducție, nu
-// o cifră primită de la bancă, și pagina spune asta.
-export function soldPropriu(
-  soldAfisat: number, linie: Credit | undefined,
-): { valoare: number; dedus: boolean } {
-  if (!linie || linie.limit_amount == null || linie.balance == null) {
-    return { valoare: soldAfisat, dedus: false }
-  }
-  const netrasa = linie.limit_amount - linie.balance
-  return { valoare: soldAfisat - netrasa, dedus: true }
-}
-
 export function linieDeCredit(credite: Credit[]): Credit | undefined {
   return credite.find((c) => c.kind === 'linie_credit')
+}
+
+// ---------- cât e tras din linia ING (Extra'ROL) ----------
+
+// Hook-ul strânge datele; alegerea propriu-zisă și de ce arată așa stau în
+// `./sumaTrasa`, unde se pot și proba.
+export interface SumaTrasa extends AlegereSumaTrasa {
+  limita: number | null
+  /** Soldul XPCD primit de la ING pe contul liniei. */
+  sold: number | null
+  linie: Credit | undefined
+  seIncarca: boolean
+}
+
+export function useSumaTrasaING(): SumaTrasa {
+  const credite = useCredite()
+  const conturi = useAccounts()
+  const institutii = useInstitutions()
+  // Doar seria asta, nu toate metricile: hook-ul se cheamă și de pe Acasă.
+  const metrici = useMetrici(['credit_line_drawn'])
+
+  const seIncarca = credite.isLoading || conturi.isLoading || institutii.isLoading || metrici.isLoading
+  const linie = (credite.data ?? []).find((c) => c.bank === 'ING' && c.kind === 'linie_credit')
+  const limita = linie?.limit_amount ?? null
+
+  const cont = linie?.account_id
+    ? (conturi.data ?? []).find((a) => a.id === linie.account_id)
+    : undefined
+  const sold = cont?.current_balance ?? null
+
+  const gol: SumaTrasa = {
+    valoare: null, sursa: null, zi: null, zile: null, veche: false,
+    limita, sold, linie, seIncarca,
+  }
+  if (seIncarca || !linie) return gol
+
+  const sincronizat = cont
+    ? (institutii.data ?? []).find((i) => i.id === cont.institution_id)?.last_synced_at ?? null
+    : null
+
+  return {
+    ...gol,
+    ...alegeSumaTrasa({
+      metric: ultima(metrici.data ?? [], 'credit_line_drawn', null),
+      ziuaSincronizarii: sincronizat ? ziua(new Date(sincronizat)) : null,
+      azi: ziua(new Date()),
+      limita,
+      sold,
+    }),
+  }
 }
 
 // Fondurile proprii ale firmei: banii din conturi, FĂRĂ linia de credit netrasă.
@@ -164,6 +201,7 @@ export function useFonduriProprii() {
   const institutii = useInstitutions()
   const conturi = useAccounts()
   const credite = useCredite()
+  const trasaING = useSumaTrasaING()
 
   const curente = (conturi.data ?? []).filter(
     (a) => a.currency === 'RON' && !DATORII.includes(a.account_type) && a.include_in_total,
@@ -176,7 +214,9 @@ export function useFonduriProprii() {
     const linie = (credite.data ?? []).find(
       (c) => c.kind === 'linie_credit' && c.account_id === cont.id,
     )
-    const p = soldPropriu(cont.current_balance ?? 0, linie)
+    // Pentru linia ING suma trasă vine automat, nu din cifra scrisă de om.
+    const trasa = linie && linie.id === trasaING.linie?.id ? trasaING.valoare : null
+    const p = soldPropriu(cont.current_balance ?? 0, linie, trasa)
     if (p.dedus) dedus = true
     total += p.valoare
   }
@@ -184,29 +224,11 @@ export function useFonduriProprii() {
   return {
     valoare: total,
     dedus,
-    seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading,
+    seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading || trasaING.seIncarca,
   }
 }
 
 
-// Cât de veche e suma trasă din linie.
-//
-// E o cifră scrisă de om, la o dată fixă. Dacă linia s-a mai tras între timp
-// și nimeni n-a actualizat-o, fondurile proprii ies greșit cu exact atât — iar
-// diferența n-are cum să se vadă singură. De aceea data se afișează mereu, și
-// peste o săptămână devine avertisment.
-export function vechimeaSumeiTrase(linie: Credit | undefined): {
-  zi: string | null; zile: number | null; veche: boolean
-} {
-  if (!linie?.balance_date || linie.balance == null) {
-    return { zi: null, zile: null, veche: false }
-  }
-  // Zile calendaristice, nu milisecunde: o dată de azi comparată cu ora curentă
-  // dădea „acum −1 zile", pentru că ora fixă de prânz era încă în viitor.
-  const azi = new Date()
-  const aziZi = Date.UTC(azi.getFullYear(), azi.getMonth(), azi.getDate())
-  const [an, luna, zi_] = linie.balance_date.split('-').map(Number)
-  const atunci = Date.UTC(an, luna - 1, zi_)
-  const zile = Math.max(0, Math.round((aziZi - atunci) / 86_400_000))
-  return { zi: linie.balance_date, zile, veche: zile > 7 }
-}
+// `vechimeaSumeiTrase` a dispărut pe 10 dec 2026, odată cu câmpul manual:
+// vechimea cifrei o spune acum `useSumaTrasaING`, pentru metricul agentului,
+// și pragul e de două zile, nu de o săptămână — linia se mișcă zilnic.

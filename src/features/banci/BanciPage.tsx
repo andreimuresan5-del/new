@@ -23,8 +23,9 @@ import { METRICI_FOLOSITE } from '../taburi/config'
 import { RaportBanci } from './RaportBanci'
 import {
   BANCI, CULOARE_STARE, linieDeCredit, NUME_FEL, rataEInPericol, soldPropriu,
-  stareaLegaturii, useCredite, useFonduriProprii, vechimeaSumeiTrase, type Credit,
+  stareaLegaturii, useCredite, useFonduriProprii, useSumaTrasaING, type Credit,
 } from './api'
+import { SumaTrasaText } from './SumaTrasa'
 
 const nr2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -127,6 +128,7 @@ function useBani() {
   const credite = useCredite()
   const metrici = useMetrici(METRICI_FOLOSITE)
   const proprii = useFonduriProprii()
+  const trasaING = useSumaTrasaING()
 
   const m = metrici.data ?? []
   const curente = (conturi.data ?? []).filter(
@@ -137,15 +139,21 @@ function useBani() {
   // useFonduriProprii): Acasă și tabul Bănci trebuie să spună același lucru.
   const fonduriProprii = proprii.valoare
 
-  // Creditele includ și cât e tras din linie.
-  const totalCredite = (credite.data ?? []).reduce((s, c) => s + (c.balance ?? 0), 0)
+  // Creditele includ și cât e tras din linie. La linia ING cifra nu mai stă în
+  // `balance` — acolo e null de când câmpul manual a dispărut — deci se ia de
+  // unde e acum, altfel totalul ar scădea tăcut cu suma trasă.
+  const totalCredite = (credite.data ?? []).reduce(
+    (s, c) => s + (c.id === trasaING.linie?.id ? (trasaING.valoare ?? 0) : (c.balance ?? 0)), 0,
+  )
   // Suma ratelor, cu dobânzi și comisioane. E cifra care se compară cu cash-ul:
   // soldul creditului spune cât datorezi, rata spune cât trebuie să ai luna asta.
   const ratePeLuna = (credite.data ?? []).reduce((s, c) => s + (c.monthly_payment ?? 0), 0)
   const deConfirmat = BANCI.some((nume) => {
     const credite_ = (credite.data ?? []).filter((c) => c.bank === nume)
     const l = linieDeCredit(credite_)
-    return l != null && l.limit_amount != null && l.balance != null
+    if (l == null || l.limit_amount == null) return false
+    // La ING suma trasă vine automat; la o linie viitoare, tot din cifra scrisă.
+    return l.id === trasaING.linie?.id ? trasaING.valoare != null : l.balance != null
   })
 
   const cash = [1, 2].map((l) => ultima(m, 'cash_on_hand', l)?.valoare ?? null)
@@ -157,7 +165,7 @@ function useBani() {
 
   return {
     institutii, conturi, credite, curente, fonduriProprii, totalCredite, ratePeLuna, deConfirmat,
-    cash, avansuri,
+    trasaING, cash, avansuri,
     cashTotal: total(cash, 'cash_on_hand'),
     avansuriTotal: total(avansuri, 'advances_balance'),
     seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading,
@@ -176,11 +184,15 @@ function despreBanca(nume: string, d: ReturnType<typeof useBani>) {
   const stare = stareaLegaturii(institutie?.last_synced_at)
   const soldAfisat = conturi.reduce((s, a) => s + (a.current_balance ?? 0), 0)
   const linie = linieDeCredit(credite)
-  const propriu = soldPropriu(soldAfisat, linie)
-  const netrasa = linie?.limit_amount != null && linie.balance != null
-    ? linie.limit_amount - linie.balance
+  // La linia ING suma trasă e automată (metricul agentului, ori deducerea din
+  // sold); la oricare alta rămâne cifra scrisă de om.
+  const trasa = linie && linie.id === d.trasaING.linie?.id ? d.trasaING.valoare : null
+  const folosit = trasa ?? linie?.balance ?? null
+  const propriu = soldPropriu(soldAfisat, linie, trasa)
+  const netrasa = linie?.limit_amount != null && folosit != null
+    ? linie.limit_amount - folosit
     : null
-  return { institutie, conturi, credite, stare, soldAfisat, propriu, linie, netrasa }
+  return { institutie, conturi, credite, stare, soldAfisat, propriu, linie, netrasa, folosit }
 }
 
 // ---------- nivelul 1 ----------
@@ -189,8 +201,10 @@ export function BanciNivel1() {
   const d = useBani()
   const nelegate = BANCI.filter((b) => despreBanca(b, d).stare === 'nelegat')
   const liniaING = (d.credite.data ?? []).find((c) => c.bank === 'ING' && c.kind === 'linie_credit')
-  const liniaIncompleta = !liniaING?.linked && liniaING?.balance == null
-  const vechime = vechimeaSumeiTrase(liniaING)
+  const trasa = useSumaTrasaING()
+  // Incompletă acum înseamnă altceva: nu „n-a scris nimeni cifra", ci nu avem
+  // nici metricul agentului, nici limita plus soldul din care s-ar deduce.
+  const liniaIncompleta = liniaING != null && trasa.valoare == null
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 pb-24 sm:px-6 md:pb-16">
@@ -239,9 +253,8 @@ export function BanciNivel1() {
       {liniaIncompleta && (
         <p className="mt-4 max-w-2xl text-xs text-[var(--text-3)]">
           „Fonduri proprii" e soldul brut al conturilor curente și poate conține bani trași din
-          linia ING (Extra'ROL): limita și soldul folosit nu sunt completate.{' '}
-          <Link to="/tinte" className="underline">Completează-le</Link>, sau importă extrasul
-          contului {liniaING?.account_ref ?? 'liniei'} și se citesc singure.
+          linia ING (Extra'ROL): nu avem nici cifra agentului (<code>credit_line_drawn</code>),
+          nici limita și soldul din care s-ar deduce.
         </p>
       )}
       {!liniaIncompleta && d.deConfirmat && (
@@ -251,15 +264,8 @@ export function BanciNivel1() {
             („Expected balance"), din care scădem linia netrasă — e o deducție, nu o cifră primită
             separat.
           </p>
-          <p className={`mt-2 max-w-2xl text-xs ${vechime.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
-            Suma trasă din linie ({scurtRon(liniaING?.balance ?? 0)} lei) e scrisă de mână, la{' '}
-            {vechime.zi ? vechime.zi.split('-').reverse().join('.') : '—'}
-            {vechime.zile != null && (vechime.zile === 0
-              ? ' · azi'
-              : ` · acum ${vechime.zile} ${vechime.zile === 1 ? 'zi' : 'zile'}`)}.
-            {vechime.veche && ' Dacă linia s-a mai tras între timp, fondurile proprii sunt greșite cu exact atât.'}
-            {' '}<Link to="/tinte" className="underline">Actualizeaz-o</Link>, sau importă extrasul
-            contului {liniaING?.account_ref ?? 'liniei'} și se citește singură.
+          <p className={`mt-2 max-w-2xl text-xs ${trasa.veche ? 'font-medium text-[var(--atentie-text)]' : 'text-[var(--text-3)]'}`}>
+            <SumaTrasaText t={trasa} />
           </p>
         </>
       )}
@@ -422,18 +428,20 @@ export function BanciNivel2Conturi() {
               />
               {b.credite.length > 0 && (
                 <div className="mt-3 border-t border-[var(--linie)] pt-2">
-                  {b.linie && b.linie.limit_amount != null && b.linie.balance != null ? (
+                  {b.linie && b.linie.limit_amount != null && b.folosit != null ? (
                     <>
                       <Rand
                         e="Linie de credit folosită"
-                        v={`${leiExact(b.linie.balance)} din ${leiExact(b.linie.limit_amount)}`}
+                        v={`${leiExact(b.folosit)} din ${leiExact(b.linie.limit_amount)}`}
                       />
                       <Rand e="Disponibil total" v={leiExact(b.propriu.valoare + (b.netrasa ?? 0))} />
                     </>
                   ) : null}
                   {b.credite
                     .filter((c) => c.kind !== 'linie_credit' || c.limit_amount == null)
-                    .map((c) => <CreditScurt key={c.id} c={c} />)}
+                    .map((c) => (
+                      <CreditScurt key={c.id} c={c} folosit={c.id === b.linie?.id ? b.folosit : undefined} />
+                    ))}
                 </div>
               )}
             </Caseta>
@@ -458,13 +466,18 @@ function altiCreditori(d: ReturnType<typeof useBani>): string[] {
     .filter((b) => !aleBancilor.has(b.toUpperCase())))]
 }
 
-function CreditScurt({ c, cuNume = true }: { c: Credit; cuNume?: boolean }) {
+// `folosit`: suma trasă, când vine din altă parte decât din cifra scrisă de om
+// (la linia ING, din metricul agentului ori dedusă din sold).
+function CreditScurt(
+  { c, cuNume = true, folosit }: { c: Credit; cuNume?: boolean; folosit?: number | null },
+) {
   if (c.kind === 'linie_credit') {
+    const trasa = folosit ?? c.balance
     return (
       <>
         {cuNume && <Rand e={c.label ?? NUME_FEL[c.kind]} v="" />}
         <Rand e="Limită" v={c.limit_amount == null ? 'nesetată' : leiExact(c.limit_amount)} slab={c.limit_amount == null} />
-        <Rand e="Folosit" v={c.balance == null ? 'nesetat' : leiExact(c.balance)} slab={c.balance == null} />
+        <Rand e="Folosit" v={trasa == null ? 'nesetat' : leiExact(trasa)} slab={trasa == null} />
       </>
     )
   }
@@ -553,7 +566,7 @@ export function BanciNivel3() {
           <li key={c.id} className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5">
             <p className="text-sm font-medium">{c.label ?? NUME_FEL[c.kind]}</p>
             <div className="mt-1">
-              <CreditScurt c={c} cuNume={false} />
+              <CreditScurt c={c} cuNume={false} folosit={c.id === b.linie?.id ? b.folosit : undefined} />
             </div>
             {c.note && <p className="mt-2 text-xs text-[var(--text-3)]">{c.note}</p>}
           </li>

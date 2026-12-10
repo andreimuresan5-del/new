@@ -9,6 +9,7 @@
 // Tabelele sunt cele din migrarea 20261205000001, prefixate `cfo_`.
 // Variabile de mediu: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AGENT_TOKEN.
 
+import { alegeSumaTrasa } from '../_lib/sumaTrasa'
 import { db, guard, type Req, type Res } from '../_lib/agent'
 
 const TIMEZONE = 'Europe/Bucharest'
@@ -69,6 +70,20 @@ export default async function handler(req: Req, res: Res) {
     .select('bank, account_id, limit_amount, balance, balance_date')
     .eq('kind', 'linie_credit')
 
+  // Suma trasă din linia ING nu mai e scrisă de om: din 10.12.2026 vine din
+  // metricul pe care agentul însuși îl trimite dimineața, iar când acela
+  // lipsește, se deduce din soldul băncii. Vezi `api/_lib/sumaTrasa.ts`.
+  const { data: metricTras } = await db
+    .from('cfo_metrics')
+    .select('day, value')
+    .eq('metric', 'credit_line_drawn')
+    .is('location_id', null)
+    .order('day', { ascending: false })
+    .limit(1)
+  const trasMetric = metricTras?.[0]
+    ? { zi: String(metricTras[0].day), valoare: Number(metricTras[0].value) }
+    : null
+
   // Până când sunt sigur complete tranzacțiile fiecărui cont. Agentul are nevoie
   // de asta ca să știe dacă o zi liniștită a fost chiar liniștită.
   const { data: institutii } = await db
@@ -85,7 +100,21 @@ export default async function handler(req: Req, res: Res) {
     const b = bancaDupaId.get(c.institution_id)
     const linie = (liniiCredit ?? []).find((l) => l.account_id === c.id)
     const limita = linie?.limit_amount == null ? null : Number(linie.limit_amount)
-    const trasa = linie?.balance == null ? null : Number(linie.balance)
+
+    // La ING suma trasă e automată; la o altă linie rămâne cifra scrisă de om.
+    const aleasa = linie?.bank === 'ING'
+      ? alegeSumaTrasa({
+        metric: trasMetric,
+        ziuaSincronizarii: b?.last_synced_at ? String(b.last_synced_at).slice(0, 10) : null,
+        limita,
+        sold: c.current_balance == null ? null : Number(c.current_balance),
+      })
+      : {
+        valoare: linie?.balance == null ? null : Number(linie.balance),
+        sursa: null as 'metric' | 'sold' | null,
+        zi: linie?.balance_date ?? null,
+      }
+    const trasa = aleasa.valoare
     const netrasa = limita != null && trasa != null ? limita - trasa : 0
     const own = Number(c.current_balance ?? 0) - netrasa
     if (c.include_in_total) own_funds_total += own
@@ -104,9 +133,12 @@ export default async function handler(req: Req, res: Res) {
       own_funds: own,
       credit_line_limit: limita,
       credit_line_drawn: trasa,
-      // Când a fost scrisă suma trasă. E introdusă de om, nu citită din extras:
-      // dacă e veche, `own_funds` e vechi la fel.
-      credit_line_drawn_at: linie?.balance_date ?? null,
+      // Ziua pe care o acoperă suma trasă, când vine din metricul tău de ieri.
+      // Nulă când a fost dedusă din soldul băncii, caz în care e de azi.
+      credit_line_drawn_at: aleasa.zi,
+      // De unde vine: `metric` = cifra ta de ieri; `sold` = limita minus
+      // soldul primit de la ING, care presupune contul măturat la zero.
+      credit_line_drawn_source: aleasa.sursa,
       include_in_total: c.include_in_total,
       is_manual: c.is_manual,
       updated_at: c.updated_at,

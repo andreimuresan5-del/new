@@ -2,7 +2,7 @@
 // nici măcar nu sunt legate.
 
 import { useState } from 'react'
-import { NUME_FEL, useCredite, useSalveazaCredit, useStergeCredit, type Credit, type FelCredit } from './api'
+import { NUME_FEL, useCredite, useSalveazaCredit, useStergeCredit, useSumaTrasaING, type Credit, type FelCredit } from './api'
 import { BANCI } from './api'
 import { DATORII, useAccounts, useInstitutions } from '../banca/api'
 
@@ -22,6 +22,7 @@ export function CrediteForm() {
   const institutii = useInstitutions()
   const salveaza = useSalveazaCredit()
   const sterge = useStergeCredit()
+  const trasaING = useSumaTrasaING()
   const [deschis, setDeschis] = useState(false)
   const [id, setId] = useState<string | null>(null)
   const [f, setF] = useState(GOL)
@@ -30,6 +31,16 @@ export function CrediteForm() {
 
   const numeleBancii = (idInstitutie: string) =>
     (institutii.data ?? []).find((i) => i.id === idInstitutie)?.name ?? 'bancă'
+
+  // Linia ING nu mai are sold scris de mână: suma trasă vine din metricul
+  // `credit_line_drawn` al agentului, iar dacă acela lipsește ori e mai vechi
+  // decât sincronizarea, se deduce din soldul primit de la bancă (vezi
+  // useSumaTrasaING). Un câmp pe care l-ar completa cineva ar însemna o a
+  // treia cifră, care n-ar fi folosită nicăieri și ar deruta.
+  //
+  // Celelalte credite rămân scrise de om: băncile nu le dau prin PSD2.
+  const automata = f.bank === 'ING' && f.kind === 'linie_credit'
+  const eLiniaAutomata = (c: Credit) => c.bank === 'ING' && c.kind === 'linie_credit'
 
   function incepe(c?: Credit) {
     setId(c?.id ?? null)
@@ -112,16 +123,26 @@ export function CrediteForm() {
                 placeholder="doar la linie de credit"
                 className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
             </label>
-            <label className="text-sm">
-              <span className="block text-[var(--text-2)]">Sold (lei)</span>
-              <input inputMode="decimal" value={f.balance} onChange={(e) => setF({ ...f, balance: e.target.value })}
-                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
-            </label>
-            <label className="text-sm">
-              <span className="block text-[var(--text-2)]">La data de</span>
-              <input type="date" value={f.balance_date} onChange={(e) => setF({ ...f, balance_date: e.target.value })}
-                className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
-            </label>
+            {automata ? (
+              <p className="text-sm text-[var(--text-2)] sm:col-span-2">
+                Suma trasă din linia ING se ia automat: din cifra pe care agentul o trimite în
+                fiecare dimineață pentru ziua de ieri, iar dacă aceea lipsește, din limită minus
+                soldul primit de la bancă. Nu se mai scrie de mână.
+              </p>
+            ) : (
+              <>
+                <label className="text-sm">
+                  <span className="block text-[var(--text-2)]">Sold (lei)</span>
+                  <input inputMode="decimal" value={f.balance} onChange={(e) => setF({ ...f, balance: e.target.value })}
+                    className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+                </label>
+                <label className="text-sm">
+                  <span className="block text-[var(--text-2)]">La data de</span>
+                  <input type="date" value={f.balance_date} onChange={(e) => setF({ ...f, balance_date: e.target.value })}
+                    className="mt-1 w-full rounded-md border border-[var(--linie-tare)] px-3 py-2" />
+                </label>
+              </>
+            )}
             <label className="text-sm">
               <span className="block text-[var(--text-2)]">Rată lunară (lei)</span>
               <input inputMode="decimal" value={f.monthly_payment} onChange={(e) => setF({ ...f, monthly_payment: e.target.value })}
@@ -152,8 +173,10 @@ export function CrediteForm() {
               label: f.label.trim() || null,
               account_id: f.account_id || null,
               limit_amount: numar(f.limit_amount),
-              balance: numar(f.balance),
-              balance_date: f.balance_date || null,
+              // Linia automată nu păstrează sold scris: lăsat în bază, ar fi o
+              // a doua cifră, tăcută și veche, pe care ar citi-o cine nu știe.
+              balance: automata ? null : numar(f.balance),
+              balance_date: automata ? null : (f.balance_date || null),
               monthly_payment: numar(f.monthly_payment),
               due_day: numar(f.due_day),
               interest: f.interest.trim() || null,
@@ -175,10 +198,15 @@ export function CrediteForm() {
               <p className="text-sm font-medium">
                 {c.label ?? `${c.bank} · ${NUME_FEL[c.kind]}`}
               </p>
-              <p className="cifre text-sm font-semibold">{bani(c.balance)}</p>
+              <p className="cifre text-sm font-semibold">
+                {eLiniaAutomata(c) ? bani(trasaING.valoare) : bani(c.balance)}
+              </p>
             </div>
             <p className="mt-1 text-xs text-[var(--text-3)]">
-              {NUME_FEL[c.kind]} · la {data(c.balance_date)}
+              {NUME_FEL[c.kind]}
+              {eLiniaAutomata(c)
+                ? ` · ${trasaING.sursa === 'sold' ? 'calculat din sold' : `din raportul agentului${trasaING.zi ? ` pentru ${data(trasaING.zi)}` : ''}`}`
+                : ` · la ${data(c.balance_date)}`}
               {c.limit_amount != null && ` · limită ${bani(c.limit_amount)}`}
               {c.monthly_payment != null && ` · rată ${bani(c.monthly_payment)}`}
               {c.due_day != null && ` · scadența ziua ${c.due_day}`}
