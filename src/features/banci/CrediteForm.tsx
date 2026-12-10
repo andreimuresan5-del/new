@@ -25,6 +25,7 @@ export function CrediteForm() {
   const trasaING = useSumaTrasaING()
   const [deschis, setDeschis] = useState(false)
   const [id, setId] = useState<string | null>(null)
+  const [deSters, setDeSters] = useState<string | null>(null)
   const [f, setF] = useState(GOL)
 
   const numar = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')))
@@ -221,8 +222,25 @@ export function CrediteForm() {
             <div className="mt-2 flex gap-3">
               <button type="button" onClick={() => incepe(c)}
                 className="text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]">Schimbă</button>
-              <button type="button" disabled={sterge.isPending} onClick={() => sterge.mutate(c.id)}
-                className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--grav-text)] disabled:opacity-50">Șterge</button>
+              {/* Ștergerea cerea un singur clic, fără nicio întrebare. Pe
+                  10.12.2026 linia de credit ING a dispărut din bază fără ca
+                  cineva să fi vrut asta, iar efectul e tăcut și mare: fără ea,
+                  linia netrasă nu se mai scade și fondurile proprii sar cu
+                  până la 500.000 de lei. Deci se cere confirmarea. */}
+              {deSters === c.id ? (
+                <>
+                  <button type="button" disabled={sterge.isPending}
+                    onClick={() => sterge.mutate(c.id, { onSettled: () => setDeSters(null) })}
+                    className="text-xs font-medium text-[var(--grav-text)] disabled:opacity-50">
+                    {sterge.isPending ? 'Se șterge…' : 'Sigur? Șterge'}
+                  </button>
+                  <button type="button" onClick={() => setDeSters(null)}
+                    className="text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]">Renunță</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setDeSters(c.id)}
+                  className="text-xs font-medium text-[var(--text-3)] hover:text-[var(--grav-text)]">Șterge</button>
+              )}
             </div>
           </li>
         ))}
