@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { CasetaMica, CifraMarePe, Lipsa } from '../cfo/bucati'
 import { Markdown } from '../cfo/Markdown'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { perioadaCasetei } from '../cfo/caseteProaspete'
 import { azi as ziDeAzi } from '../metrici/api'
 import { VechimeBara } from './VechimeBara'
 import { GraficRestante } from './GraficRestante'
@@ -16,6 +16,20 @@ import { useFurnizori, type CasetaCuRaport, type CifreTermene, type SaptamanaPla
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+// Titlul unei secțiuni, cu perioada casetei în dreapta: casetele vin din
+// rapoarte diferite (`furnizori` se scrie și zilnic, `furnizori-plan` doar
+// săptămânal), deci trebuie să se vadă că nu sunt din aceeași perioadă.
+function Titlu({ text, x }: { text: string; x: CasetaCuRaport | null }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+        {text}
+      </h2>
+      {x && <span className="text-xs text-[var(--text-3)]">{perioadaCasetei(x.raport)}</span>}
+    </div>
+  )
+}
 
 // O casetă întinsă, cu tabelele deschise. Harta furnizorilor și termenele nu
 // sunt o cifră cu o explicație ascunsă dedesubt: tabelele SUNT conținutul.
@@ -36,6 +50,7 @@ function CasetaIntinsa({ x, titlu }: { x: CasetaCuRaport | null; titlu: string }
           {c.unit === 'RON' ? `${nr0.format(Math.round(c.value))} lei` : c.value}
         </p>
       </div>
+      <p className="mt-0.5 text-xs text-[var(--text-3)]">{perioadaCasetei(x.raport)}</p>
       <p className="mt-1 text-sm">{c.verdict}</p>
       {c.details_md && (
         <div className="mt-3 border-t border-[var(--linie)] pt-3">
@@ -155,7 +170,7 @@ export function FurnizoriPage() {
                 delta_abs: cifra.c.delta_abs ?? null, delta_pct: cifra.c.delta_pct ?? null,
                 delta_label: cifra.c.delta_label ?? null,
                 verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
-                sursa: `din raportul de ${perioadaScrisa(cifra.raport.period_start, cifra.raport.period_end)}`,
+                sursa: `din raportul de ${perioadaCasetei(cifra.raport)}`,
               }} />
             ) : (
               <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
@@ -193,9 +208,7 @@ export function FurnizoriPage() {
           </section>
 
           <section className="mt-7">
-            <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-              Cumpărări
-            </h2>
+            <Titlu text="Cumpărări" x={cumparari} />
             <div className="mt-2.5">
               <CumparariLuni luni={luni} />
             </div>
@@ -218,17 +231,13 @@ export function FurnizoriPage() {
 
           <div className="mt-7 grid gap-x-3 gap-y-6 sm:grid-cols-2">
             <section>
-              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-                Cine
-              </h2>
+              <Titlu text="Cine" x={top} />
               <ul className="mt-2.5">
                 {top ? <CasetaMica c={top.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
               </ul>
             </section>
             <section>
-              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-                Când
-              </h2>
+              <Titlu text="Când" x={scadente} />
               <ul className="mt-2.5">
                 {scadente ? <CasetaMica c={scadente.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
               </ul>

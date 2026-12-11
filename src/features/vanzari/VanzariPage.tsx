@@ -10,11 +10,11 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
 import type { Caseta as CasetaT } from '../cfo/api'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
 import { azi } from '../metrici/api'
 import { GraficVanzari } from './GraficVanzari'
 import {
-  LOCATII_ALEGERE, PERIOADE, casetaLocatiei, numeLocatie, serieOptSaptamani,
+  LOCATII_ALEGERE, PERIOADE, numeLocatie, serieOptSaptamani,
   tintaZilnica, useVanzari, type AlegereLocatie, type Perioada,
 } from './api'
 
@@ -69,7 +69,7 @@ export function VanzariPage() {
     setParams(noi, { replace: true })
   }
 
-  const { raport, zilnic, cifra, metrici, tinte, seIncarca } = useVanzari(perioada, locatie)
+  const { toate, raport, zilnic, cifra, metrici, tinte, seIncarca } = useVanzari(perioada, locatie)
   const nume = numeLocatie(locatie)
 
   const { zile, notaAnTrecut } = serieOptSaptamani(metrici, locatie)
@@ -130,7 +130,7 @@ export function VanzariPage() {
                     : 'fără date încă'}
                   {perioada === 'saptamana' && zilnic && (
                     <>
-                      {' '}Ultimul raport e cel zilnic, de {perioadaScrisa(zilnic.period_start, zilnic.period_end)} —{' '}
+                      {' '}Ultimul raport e cel zilnic, de {perioadaCasetei(zilnic)} —{' '}
                       <button type="button" onClick={() => pune('p', 'ieri')} className="underline">
                         vezi-l la „Ieri"
                       </button>.
@@ -154,7 +154,10 @@ export function VanzariPage() {
 
           {SECTIUNI.map((s) => {
             const randuri = s.casete.map(({ id, doarSaptamanal, seAduna }) => {
-              const gasit = casetaLocatiei(raport, id, locatie)
+              // Numai din felul perioadei alese — un zilnic n-are voie să
+              // apară sub „Săptămâna" — dar din cel mai recent raport de felul
+              // acela care chiar o conține, nu dintr-unul ales o dată pe tab.
+              const gasit = raport ? casetaProaspata(toate, id, locatie, raport.kind) : null
               if (gasit && !(gasit.peGrup && locatie !== 'grup')) {
                 return <CasetaMica key={id} c={gasit.c} peGrup={false} />
               }

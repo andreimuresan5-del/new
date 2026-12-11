@@ -1,7 +1,8 @@
 // Casetele agentului despre bănci, și seriile din spatele graficelor.
 
 import { useMemo } from 'react'
-import type { Caseta, Report } from '../cfo/api'
+import type { Report } from '../cfo/api'
+import { casetaProaspata, type CasetaProaspata } from '../cfo/caseteProaspete'
 import { useReports } from '../cfo/api'
 import { useMetrici, type Metrica } from '../metrici/api'
 import { useAccounts, useTranzactiiCont, DATORII } from '../banca/api'
@@ -21,21 +22,13 @@ function scurt(v: number): string {
   return nr0.format(Math.round(v))
 }
 
-export interface CasetaCuRaport { c: Caseta; raport: Report }
+// Delegă la regula comună (`../cfo/caseteProaspete`), ca toate taburile să
+// aleagă casetele la fel. Aici nu există comutator de locație: casetele sunt
+// ale firmei, deci se cer mereu pe grup.
+export type CasetaCuRaport = CasetaProaspata
 
-// Fiecare casetă din cel mai nou raport care o conține. Casetele băncilor se
-// scriu săptămânal, dar unele pot ajunge și într-un raport zilnic; legate de
-// un singur raport, una proaspătă ar fi ascunsă de alta veche.
 export function ceaMaiNoua(rapoarte: Report[], id: string): CasetaCuRaport | null {
-  const sortate = [...rapoarte].sort((a, b) =>
-    a.period_end === b.period_end
-      ? (a.created_at < b.created_at ? 1 : -1)
-      : (a.period_end < b.period_end ? 1 : -1))
-  for (const raport of sortate) {
-    const c = (raport.cards ?? []).find((x) => x.id === id)
-    if (c) return { c, raport }
-  }
-  return null
+  return casetaProaspata(rapoarte, id, 'grup')
 }
 
 // ---------- linia de credit, zi de zi ----------

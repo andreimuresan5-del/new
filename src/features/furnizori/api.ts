@@ -4,7 +4,8 @@
 // Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
 
 import { useMemo } from 'react'
-import type { Caseta, Report } from '../cfo/api'
+import type { Report } from '../cfo/api'
+import { casetaProaspata, type CasetaProaspata } from '../cfo/caseteProaspete'
 import { useReports } from '../cfo/api'
 import { useMetrici, ultima, type Metrica } from '../metrici/api'
 
@@ -19,18 +20,13 @@ export const METRICI_FURNIZORI = [
 // `furnizori-plan` doar săptămânal: legate de același raport, ori cifra mare ar
 // fi veche de o săptămână, ori planul ar lipsi. Așa, fiecare e cea mai proaspătă
 // și își poartă data ei.
-export interface CasetaCuRaport { c: Caseta; raport: Report }
+// Delegă la regula comună (`../cfo/caseteProaspete`), ca toate taburile să
+// aleagă casetele la fel. Aici nu există comutator de locație: casetele sunt
+// ale firmei, deci se cer mereu pe grup.
+export type CasetaCuRaport = CasetaProaspata
 
 export function ceaMaiNoua(rapoarte: Report[], id: string): CasetaCuRaport | null {
-  const sortate = [...rapoarte].sort((a, b) =>
-    a.period_end === b.period_end
-      ? (a.created_at < b.created_at ? 1 : -1)
-      : (a.period_end < b.period_end ? 1 : -1))
-  for (const raport of sortate) {
-    const c = (raport.cards ?? []).find((x) => x.id === id)
-    if (c) return { c, raport }
-  }
-  return null
+  return casetaProaspata(rapoarte, id, 'grup')
 }
 
 // ---------- vechimea restanțelor ----------

@@ -6,7 +6,7 @@
 import { Link } from 'react-router-dom'
 import { Markdown } from '../cfo/Markdown'
 import { CasetaMica, Lipsa } from '../cfo/bucati'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { perioadaCasetei } from '../cfo/caseteProaspete'
 import { GraficLinie } from './GraficLinie'
 import { GraficFlux } from './GraficFlux'
 import { useRaportBanci, type CasetaCuRaport } from './raportApi'
@@ -23,7 +23,7 @@ function lei(v: number): string {
 function Sursa({ x }: { x: CasetaCuRaport }) {
   return (
     <p className="mt-2 text-xs text-[var(--text-3)]">
-      din raportul de {perioadaScrisa(x.raport.period_start, x.raport.period_end)}
+      din raportul de {perioadaCasetei(x.raport)}
     </p>
   )
 }
@@ -118,7 +118,7 @@ export function RaportBanci() {
               <p className="mt-2 text-sm text-[var(--text-2)]">
                 {d.fonduri.c.verdict}
                 <span className="text-[var(--text-3)]">
-                  {' '}— din raportul de {perioadaScrisa(d.fonduri.raport.period_start, d.fonduri.raport.period_end)}
+                  {' '}— din raportul de {perioadaCasetei(d.fonduri.raport)}
                 </span>
               </p>
             )}

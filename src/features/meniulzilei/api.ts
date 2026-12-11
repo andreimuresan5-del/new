@@ -6,9 +6,9 @@
 // întregi în Rapoarte — pagina asta citește doar formatul nou, cu `mz-total`.
 
 import { useMemo } from 'react'
-import type { Caseta, Report, Severity, Unitate } from '../cfo/api'
+import type { Report, Severity, Unitate } from '../cfo/api'
 import { useReports } from '../cfo/api'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
 import {
   azi, cuZile, inceputDeLuna, useMetrici, valoareaZilei, type Metrica,
 } from '../metrici/api'
@@ -113,21 +113,15 @@ export function ultimulRaportMz(rapoarte: Report[]): Report | null {
   return rapoarte.find(esteRaportMz) ?? null
 }
 
-export function casetaLocatiei(
-  raport: Report | null, id: string, locatie: AlegereLocatie,
-): { c: Caseta; peGrup: boolean } | null {
-  if (!raport) return null
-  const toate = raport.cards ?? []
-  if (locatie === 'grup') {
-    const g = toate.find((c) => c.id === id && c.location_id == null) ?? toate.find((c) => c.id === id)
-    return g ? { c: g, peGrup: false } : null
-  }
-  const sufix = locatie === 1 ? 'astur' : 'dr'
-  const aLocatiei = toate.find((c) => c.id === id && c.location_id === locatie)
-    ?? toate.find((c) => c.id === `${id}-${sufix}`)
-  if (aLocatiei) return { c: aLocatiei, peGrup: false }
-  const g = toate.find((c) => c.id === id)
-  return g ? { c: g, peGrup: true } : null
+// `casetaLocatiei` a dispărut pe 11 dec 2026: căuta într-UN raport ales o
+// dată pentru tot tabul, deci o casetă lipsă din raportul cel mai nou se
+// pierdea, chiar dacă unul de dinainte o avea. Vezi `casetaProaspata` din
+// `../cfo/caseteProaspete`. Rapoartele de meniul zilei se recunosc tot după
+// `mz-total`, prin `rapoarteMz`.
+
+/** Doar rapoartele în formatul nou de meniul zilei. */
+export function rapoarteMz(rapoarte: Report[]): Report[] {
+  return rapoarte.filter(esteRaportMz)
 }
 
 // ---------- luna, din cifrele zilnice ----------
@@ -304,22 +298,22 @@ export function useMeniulZilei(perioada: PerioadaMz, locatie: AlegereLocatie) {
   const metrici = useMetrici(METRICI_MZ)
 
   return useMemo(() => {
+    const aleMz = rapoarteMz(rapoarte.data ?? [])
     const raport = ultimulRaportMz(rapoarte.data ?? [])
-    const idCifra = locatie === 'grup' ? 'mz-total' : locatie === 1 ? 'mz-total-astur' : 'mz-total-dr'
 
     let cifra: CifraMare | null = null
     if (perioada === 'luna') {
       cifra = cifraLuniiMz(metrici.data ?? [], locatie)
-    } else if (raport) {
-      const gasit = casetaLocatiei(raport, 'mz-total', locatie)
-      const c = (raport.cards ?? []).find((x) => x.id === idCifra) ?? gasit?.c
-      if (c) {
+    } else {
+      const gasit = casetaProaspata(aleMz, 'mz-total', locatie)
+      const c = gasit?.c
+      if (c && gasit) {
         cifra = {
           value: c.value, unit: c.unit,
           delta_abs: c.delta_abs ?? null, delta_pct: c.delta_pct ?? null,
           delta_label: c.delta_label ?? null,
           verdict: c.verdict, light: c.light, details_md: c.details_md,
-          sursa: `din raportul de meniul zilei, ${perioadaScrisa(raport.period_start, raport.period_end)}`,
+          sursa: `din raportul de meniul zilei, ${perioadaCasetei(gasit.raport)}`,
         }
       }
     }
@@ -328,7 +322,7 @@ export function useMeniulZilei(perioada: PerioadaMz, locatie: AlegereLocatie) {
     const intrebari = (raport?.decisions ?? []).filter((i) => (i.card_id ?? '').startsWith('mz-'))
 
     return {
-      raport, cifra, intrebari,
+      aleMz, raport, cifra, intrebari,
       metrici: metrici.data ?? [],
       seIncarca: rapoarte.isLoading || metrici.isLoading,
     }

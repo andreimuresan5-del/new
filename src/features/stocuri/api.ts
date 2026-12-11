@@ -5,11 +5,12 @@
 // locație, zi și unitate, și se pot citi fără ghicit.
 
 import { useMemo } from 'react'
-import type { Caseta, Report } from '../cfo/api'
 import { useReports } from '../cfo/api'
+import { casetaProaspata } from '../cfo/caseteProaspete'
 import { tintaCurenta, useMetrici, useTinte, ultima, type Metrica, type Tinta } from '../metrici/api'
 
-export type AlegereLocatie = 'grup' | 1 | 2
+export type { AlegereLocatie } from '../cfo/caseteProaspete'
+import type { AlegereLocatie } from '../cfo/caseteProaspete'
 
 export const LOCATII_ALEGERE: { cheie: AlegereLocatie; nume: string }[] = [
   { cheie: 'grup', nume: 'Grup' },
@@ -110,28 +111,12 @@ export function gestiuni(
 
 // ---------- casetele raportului ----------
 
-export function ultimulRaportCuStocuri(rapoarte: Report[]): Report | null {
-  return rapoarte.find((r) => (r.cards ?? []).some((c) => c.id.startsWith('stocuri-gestiuni')))
-    ?? rapoarte.find((r) => (r.cards ?? []).some((c) => c.id === 'food-cost' || c.id.startsWith('intrari-vs-vanzari')))
-    ?? null
-}
-
-export function casetaLocatiei(
-  raport: Report | null, id: string, locatie: AlegereLocatie,
-): { c: Caseta; peGrup: boolean } | null {
-  if (!raport) return null
-  const toate = raport.cards ?? []
-  if (locatie === 'grup') {
-    const g = toate.find((c) => c.id === id && c.location_id == null) ?? toate.find((c) => c.id === id)
-    return g ? { c: g, peGrup: false } : null
-  }
-  const sufix = locatie === 1 ? 'astur' : 'dr'
-  const aLocatiei = toate.find((c) => c.id === id && c.location_id === locatie)
-    ?? toate.find((c) => c.id === `${id}-${sufix}`)
-  if (aLocatiei) return { c: aLocatiei, peGrup: false }
-  const g = toate.find((c) => c.id === id)
-  return g ? { c: g, peGrup: true } : null
-}
+// `ultimulRaportCuStocuri` și `casetaLocatiei` au dispărut pe 11 dec 2026.
+// Alegeau UN raport pentru tot tabul, după `stocuri-gestiuni*`, care vine
+// zilnic — iar „Intrări vs vânzări" și „Food cost", care vin doar săptămânal,
+// se căutau în raportul zilnic, nu existau acolo și ieșeau goale. Acum
+// fiecare casetă se ia din cel mai recent raport care o conține: vezi
+// `casetaProaspata` din `../cfo/caseteProaspete`.
 
 // ---------- graficul pe săptămâni ----------
 
@@ -164,10 +149,10 @@ export function useStocuri(locatie: AlegereLocatie) {
   const tinte = useTinte()
 
   return useMemo(() => {
-    const raport = ultimulRaportCuStocuri(rapoarte.data ?? [])
-    const cifra = casetaLocatiei(raport, 'stocuri-gestiuni', locatie)
+    const toate = rapoarte.data ?? []
+    const cifra = casetaProaspata(toate, 'stocuri-gestiuni', locatie)
     return {
-      raport,
+      toate,
       cifra,
       bare: gestiuni(metrici.data ?? [], tinte.data ?? [], locatie),
       saptamani: saptamaniStoc(metrici.data ?? [], locatie),

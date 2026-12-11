@@ -9,7 +9,7 @@ import { useMemo } from 'react'
 import type { Caseta, Report, Severity } from '../cfo/api'
 import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
 import {
   azi, cuZile, inceputDeLuna, locatiiCuDate, tintaCurenta, useMetrici, useTinte,
   valoareaZilei, type Metrica, type Tinta,
@@ -232,20 +232,21 @@ export function useVanzari(perioada: Perioada, locatie: AlegereLocatie) {
     if (perioada === 'luna') {
       cifra = cifraLunii(metrici.data ?? [], tinte.data ?? [], locatie)
     } else if (raport) {
-      const c = caseta(raport, idCifra)
-      if (c) {
+      const gasit = casetaProaspata(toate, idCifra, 'grup', raport.kind)
+      const c = gasit?.c
+      if (c && gasit) {
         cifra = {
           value: c.value, unit: c.unit,
           delta_abs: c.delta_abs ?? null, delta_pct: c.delta_pct ?? null,
           delta_label: c.delta_label ?? null,
           verdict: c.verdict, light: c.light, details_md: c.details_md,
-          sursa: `din raportul ${perioada === 'ieri' ? 'zilnic' : 'săptămânal'} de ${perioadaScrisa(raport.period_start, raport.period_end)}`,
+          sursa: `din raportul ${perioada === 'ieri' ? 'zilnic' : 'săptămânal'} de ${perioadaCasetei(gasit.raport)}`,
         }
       }
     }
 
     return {
-      raport, zilnic, saptamanal, cifra,
+      toate, raport, zilnic, saptamanal, cifra,
       metrici: metrici.data ?? [],
       tinte: tinte.data ?? [],
       seIncarca: rapoarte.isLoading || metrici.isLoading || tinte.isLoading,

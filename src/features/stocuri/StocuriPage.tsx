@@ -6,11 +6,11 @@
 
 import { useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
-import { perioada as perioadaScrisa } from '../cfo/ui'
+import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
 import { GestiuniBare } from './GestiuniBare'
 import { GraficStoc } from './GraficStoc'
 import {
-  LOCATII_ALEGERE, casetaLocatiei, numeLocatie, useStocuri, type AlegereLocatie,
+  LOCATII_ALEGERE, numeLocatie, useStocuri, type AlegereLocatie,
 } from './api'
 
 const CASETE: { titlu: string; id: string }[] = [
@@ -29,7 +29,7 @@ export function StocuriPage() {
     setParams(noi, { replace: true })
   }
 
-  const { raport, cifra, bare, saptamani, seIncarca } = useStocuri(locatie)
+  const { toate, cifra, bare, saptamani, seIncarca } = useStocuri(locatie)
   const nume = numeLocatie(locatie)
 
   return (
@@ -52,9 +52,7 @@ export function StocuriPage() {
                 delta_abs: cifra.c.delta_abs ?? null, delta_pct: cifra.c.delta_pct ?? null,
                 delta_label: cifra.c.delta_label ?? null,
                 verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
-                sursa: raport
-                  ? `din raportul de ${perioadaScrisa(raport.period_start, raport.period_end)}`
-                  : 'din raportul agentului',
+                sursa: cifra ? `din raportul de ${perioadaCasetei(cifra.raport)}` : 'din raportul agentului',
               }} />
             ) : (
               <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
@@ -71,12 +69,21 @@ export function StocuriPage() {
 
           <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
             {CASETE.map(({ titlu, id }) => {
-              const gasit = casetaLocatiei(raport, id, locatie)
+              // Fiecare casetă din raportul ei: zilnicul și săptămânalul stau
+              // unul lângă altul, deci perioada se scrie sub fiecare.
+              const gasit = casetaProaspata(toate, id, locatie)
               return (
                 <section key={id}>
-                  <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-                    {titlu}
-                  </h2>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                      {titlu}
+                    </h2>
+                    {gasit && (
+                      <span className="text-xs text-[var(--text-3)]">
+                        {perioadaCasetei(gasit.raport)}
+                      </span>
+                    )}
+                  </div>
                   <ul className="mt-2.5">
                     {gasit
                       ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup} />

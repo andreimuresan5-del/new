@@ -7,9 +7,10 @@
 import { useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
 import { DeDecis } from '../cfo/Casete'
+import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
 import { GraficMz } from './GraficMz'
 import {
-  LOCATII_ALEGERE, PERIOADE_MZ, casetaLocatiei, douaSaptamani, numeLocatie,
+  LOCATII_ALEGERE, PERIOADE_MZ, douaSaptamani, numeLocatie,
   useMeniulZilei, type AlegereLocatie, type PerioadaMz,
 } from './api'
 
@@ -33,7 +34,7 @@ export function MeniulZileiPage() {
     setParams(noi, { replace: true })
   }
 
-  const { raport, cifra, intrebari, metrici, seIncarca } = useMeniulZilei(perioada, locatie)
+  const { aleMz, raport, cifra, intrebari, metrici, seIncarca } = useMeniulZilei(perioada, locatie)
   const nume = numeLocatie(locatie)
   const zile = douaSaptamani(metrici, locatie)
 
@@ -75,12 +76,23 @@ export function MeniulZileiPage() {
 
           <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
             {GRILA.map(({ titlu, id }) => {
-              const gasit = perioada === 'saptamana' ? casetaLocatiei(raport, id, locatie) : null
+              // Din cel mai recent raport de meniul zilei care chiar are
+              // caseta, nu dintr-unul ales o dată pentru tot tabul.
+              const gasit = perioada === 'saptamana'
+                ? casetaProaspata(aleMz, id, locatie)
+                : null
               return (
                 <section key={id}>
-                  <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-                    {titlu}
-                  </h2>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                      {titlu}
+                    </h2>
+                    {gasit && (
+                      <span className="text-xs text-[var(--text-3)]">
+                        {perioadaCasetei(gasit.raport)}
+                      </span>
+                    )}
+                  </div>
                   <ul className="mt-2.5">
                     {gasit
                       ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup} />
