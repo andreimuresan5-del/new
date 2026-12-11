@@ -52,25 +52,37 @@ scrie în niciun fișier și nu-l trece prin chat.
   Fiecare cont poartă și:
   - `balance_type` — tipul soldului primit de la bancă. La ING e `XPCD`
     („Expected balance") și **include linia de credit netrasă**.
-  - `own_funds` — banii PROPRII, adică soldul minus linia netrasă. Asta se
-    compară cu facturile, nu `current_balance`.
+  - `own_funds` — banii PROPRII: soldul minus linia netrasă, **niciodată
+    negativ**. Asta se compară cu facturile, nu `current_balance`.
+  - `pending_at_bank` — cât lipsește din sold față de linia netrasă, când
+    lipsește. Sunt plăți programate și autorizări de card nedecontate, pe care
+    banca le-a scăzut deja din `current_balance`, dar care n-au plecat încă.
+    **Nu e o gaură în banii firmei.** Nu o scădea din `own_funds`, din
+    disponibil sau din totalul grupului; dacă e mare, spune-o ca atare.
   - `credit_line_limit`, `credit_line_drawn` — limita și cât e tras.
+  - `credit_line_available` — cât a mai rămas de tras: limită − trasă.
+    **Niciodată din sold.**
   - `credit_line_drawn_at`, `credit_line_drawn_source` — ziua pe care o acoperă
-    suma trasă și de unde vine. **Din 10.12.2026 nu mai e scrisă de om.** La
-    ING se ia în ordinea asta:
+    suma trasă și de unde vine. **Din 10.12.2026 nu mai e scrisă de om, iar din
+    11.12.2026 are o singură sursă:**
     1. `credit_line_drawn_source: "metric"` — ultimul metric `credit_line_drawn`
        pe care l-ai trimis tu, pentru ziua din `credit_line_drawn_at`;
-    2. `credit_line_drawn_source: "sold"` — metricul lipsea sau era mai vechi
-       decât sincronizarea băncii, așa că s-a dedus: limita minus soldul XPCD.
-       Deducția presupune că soldul propriu al contului e zero, lucru adevărat
-       cât timp banca mătură contul în fiecare seară. `credit_line_drawn_at` e
-       nul, cifra fiind de azi.
+    2. `credit_line_drawn_source: null` — n-avem cifra. `credit_line_drawn` și
+       `credit_line_available` sunt nule, iar suma trasă e **necunoscută**.
+
+    Rezerva veche, „limită − XPCD", a fost scoasă pe 11.12.2026 fiindcă dădea
+    o sumă trasă prea mare: în ziua aceea metricul era 26.053,97, iar limita
+    minus soldul dădea 43.068. Diferența nu era credit tras, ci sume pe drum.
+    Soldul ING **nu** spune cât e tras din linie și nu se folosește pentru asta.
 
     Cifra ți se întoarce în context, dar **n-o rescrie de acolo**: metricul de
     mâine se calculează din extrasul contului liniei, nu din ce ai trimis ieri.
-    Dacă ai doar `"sold"` mai multe zile la rând, spune în raport că metricul
-    lipsește — e singurul semn că ceva s-a oprit.
-- `own_funds_total` — suma fondurilor proprii, gata calculată.
+    Dacă `credit_line_drawn_source` e nul mai multe zile la rând, spune în
+    raport că metricul lipsește — e singurul semn că ceva s-a oprit.
+- `own_funds_total` — suma fondurilor proprii, gata calculată, pe cifrele
+  nenegative de mai sus.
+- `pending_at_bank_total` — sumele pe drum la bănci, la un loc. Raportate
+  separat; **nu** sunt scăzute din `own_funds_total`.
 - `known_payees` — beneficiari cu istoric mai vechi de 60 de zile. Un nume care
   NU e aici e o plată către cineva nou — motiv de verificat, nu de panică.
 
@@ -485,9 +497,9 @@ Wolt, Glovo și numerarul depus, iar nota dispare singură.
 **`taxes_paid`** se scrie în ziua plății și devine eticheta vârfului de pe
 graficul liniei. `credit_line_drawn` se scrie **zilnic**, pe grup, pentru ziua
 de ieri — din 10.12.2026 el este sursa sumei trase în toată aplicația, nu doar
-o cifră de grafic. O zi sărită nu lasă gol: se cade pe limita minus soldul ING.
-Dar fondurile proprii ies atunci dintr-o presupunere (contul măturat la zero),
-nu dintr-o măsurătoare, iar tabloul o spune pe față.
+o cifră de grafic, iar din 11.12.2026 este **singura** sursă. O zi sărită lasă
+gol: tabloul scrie „necunoscut" și „—", fiindcă din soldul ING nu se poate
+deduce nimic despre linie. Deci e cifra de care atârnă tot restul.
 
 ### `decisions` — întrebările
 

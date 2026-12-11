@@ -1,14 +1,17 @@
-// Probe pe `alegeSumaTrasa` și pe formula fondurilor proprii ING.
+// Probe pe suma trasă din linia ING și pe banii proprii.
 //
-// Cifrele din primul caz sunt reale, luate din bază pe 10.12.2026: metricul
-// agentului pentru 09.12 și soldul XPCD al contului ···4983. Faptul că ele
-// cad pe aceeași valoare e tocmai dovada că ipoteza din calea a doua —
-// contul măturat la zero în fiecare seară — ține.
+// Cifrele principale sunt reale, luate din bază pe 11.12.2026: metricul
+// agentului pentru ziua aceea, soldul XPCD al contului ···4983 și limita.
+// Ele sunt exact cazul care a dat banii proprii negativi.
 //
 // Rulare:  npx tsx scripts/verifica_suma_trasa.ts
 
-import { alegeSumaTrasa, soldPropriu } from '../src/features/banci/sumaTrasa'
-import { alegeSumaTrasa as alegeAgent } from '../api/_lib/sumaTrasa'
+import { alegeSumaTrasa, disponibilPeLinie, fonduriCont } from '../src/features/banci/sumaTrasa'
+import {
+  alegeSumaTrasa as alegeAgent,
+  disponibilPeLinie as disponibilAgent,
+  fonduriCont as fonduriAgent,
+} from '../api/_lib/sumaTrasa'
 
 let cazuri = 0
 let cazute = 0
@@ -25,124 +28,108 @@ function verifica(nume: string, primit: unknown, asteptat: unknown) {
   }
 }
 
+// 11.12.2026, cifrele reale.
 const LIMITA = 500_000
-const XPCD = 478_728.54
-const METRIC = 21_271.46
+const XPCD = 456_932.38
+const METRIC = 26_053.97
+const DISPONIBIL = 473_946.03 // verificat în aplicația ING
+const IN_ASTEPTARE = 17_013.65
 
-console.log('alegerea sursei')
+console.log('suma trasă: numai din metric')
 
 verifica(
-  'metricul de ieri, sincronizat azi → se ia metricul',
-  alegeSumaTrasa({
-    metric: { zi: '2026-12-09', valoare: METRIC },
-    ziuaSincronizarii: '2026-12-10', azi: '2026-12-10', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: METRIC, sursa: 'metric', zi: '2026-12-09', zile: 1, veche: false },
+  'metricul zilei → se ia metricul',
+  alegeSumaTrasa({ metric: { zi: '2026-12-11', valoare: METRIC }, azi: '2026-12-11' }),
+  { valoare: METRIC, sursa: 'metric', zi: '2026-12-11', zile: 0, veche: false },
 )
 
 verifica(
-  'metricul lipsește → se calculează din sold',
-  alegeSumaTrasa({
-    metric: null, ziuaSincronizarii: '2026-12-10', azi: '2026-12-10', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: 21_271.46, sursa: 'sold', zi: null, zile: null, veche: false },
+  'fără metric → necunoscut, NU se deduce din sold',
+  alegeSumaTrasa({ metric: null, azi: '2026-12-11' }),
+  { valoare: null, sursa: null, zi: null, zile: null, veche: false },
 )
 
 verifica(
-  'agentul a sărit o zi, banca s-a sincronizat → se calculează din sold',
-  alegeSumaTrasa({
-    metric: { zi: '2026-12-09', valoare: METRIC },
-    ziuaSincronizarii: '2026-12-11', azi: '2026-12-11', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: 21_271.46, sursa: 'sold', zi: null, zile: null, veche: false },
-)
-
-verifica(
-  'banca nu s-a mai sincronizat → metricul rămâne, chiar vechi',
-  alegeSumaTrasa({
-    metric: { zi: '2026-12-05', valoare: 94_489.9 },
-    ziuaSincronizarii: null, azi: '2026-12-10', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: 94_489.9, sursa: 'metric', zi: '2026-12-05', zile: 5, veche: true },
-)
-
-verifica(
-  'metric de acum trei zile, cu sincronizare la fel de veche → avertisment',
-  alegeSumaTrasa({
-    metric: { zi: '2026-12-07', valoare: METRIC },
-    ziuaSincronizarii: '2026-12-08', azi: '2026-12-10', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: METRIC, sursa: 'metric', zi: '2026-12-07', zile: 3, veche: true },
+  'metric vechi → se ia tot el, dar marcat vechi',
+  alegeSumaTrasa({ metric: { zi: '2026-12-07', valoare: METRIC }, azi: '2026-12-11' }),
+  { valoare: METRIC, sursa: 'metric', zi: '2026-12-07', zile: 4, veche: true },
 )
 
 verifica(
   'exact două zile → încă fără avertisment',
-  alegeSumaTrasa({
-    metric: { zi: '2026-12-08', valoare: METRIC },
-    ziuaSincronizarii: '2026-12-09', azi: '2026-12-10', limita: LIMITA, sold: XPCD,
-  }),
-  { valoare: METRIC, sursa: 'metric', zi: '2026-12-08', zile: 2, veche: false },
+  alegeSumaTrasa({ metric: { zi: '2026-12-09', valoare: METRIC }, azi: '2026-12-11' }),
+  { valoare: METRIC, sursa: 'metric', zi: '2026-12-09', zile: 2, veche: false },
+)
+
+console.log('\ndisponibil pe linie: din limită și trasă, nu din sold')
+
+verifica('limită − trasă', disponibilPeLinie(LIMITA, METRIC), DISPONIBIL)
+verifica('fără trasă → nu se poate spune', disponibilPeLinie(LIMITA, null), null)
+
+console.log('\nbani proprii ING')
+
+verifica(
+  'cazul de azi: scăderea iese negativă → banii proprii sunt 0, minusul se arată',
+  fonduriCont(XPCD, { limit_amount: LIMITA }, METRIC),
+  { proprii: 0, dedus: true, inAsteptare: IN_ASTEPTARE },
 )
 
 verifica(
-  'sold peste limită → suma trasă e zero, nu negativă',
-  alegeSumaTrasa({
-    metric: null, ziuaSincronizarii: '2026-12-10', azi: '2026-12-10',
-    limita: LIMITA, sold: 520_000,
-  }),
-  { valoare: 0, sursa: 'sold', zi: null, zile: null, veche: false },
+  'cont cu bani peste linia netrasă → banii proprii ies normal, fără așteptare',
+  fonduriCont(480_000, { limit_amount: LIMITA }, METRIC),
+  { proprii: 6_053.97, dedus: true, inAsteptare: 0 },
 )
 
 verifica(
-  'nici metric, nici limită → fără date',
-  alegeSumaTrasa({
-    metric: null, ziuaSincronizarii: '2026-12-10', azi: '2026-12-10', limita: null, sold: XPCD,
-  }),
-  { valoare: null, sursa: null, zi: null, zile: null, veche: false },
-)
-
-console.log('\nfondurile proprii ING')
-
-const linie = { limit_amount: LIMITA, balance: 94_489.9 }
-
-verifica(
-  'XPCD − (limită − tras), cu suma trasă de azi → contul e pe zero',
-  soldPropriu(XPCD, linie, METRIC),
-  { valoare: 0, dedus: true },
+  'fără suma trasă → nu se scade nimic, soldul rămâne cum e',
+  fonduriCont(XPCD, { limit_amount: LIMITA }, null),
+  { proprii: XPCD, dedus: false, inAsteptare: 0 },
 )
 
 verifica(
-  'cu cifra veche scrisă de mână ar fi ieșit altceva',
-  soldPropriu(XPCD, linie),
-  { valoare: Math.round((XPCD - (LIMITA - 94_489.9)) * 100) / 100, dedus: true },
+  'fără linie → soldul rămâne cum e',
+  fonduriCont(1_234.5, undefined, null),
+  { proprii: 1_234.5, dedus: false, inAsteptare: 0 },
 )
 
+// Cazul vechi, de pe 10.12: acolo scăderea ieșea exact zero. Rămâne ca probă
+// că regula nouă nu strică ziua în care lucrurile se potriveau.
 verifica(
-  'fără linie, soldul rămâne cum e',
-  soldPropriu(1234.5, undefined),
-  { valoare: 1234.5, dedus: false },
+  '10.12, când soldul se potrivea exact: bani proprii 0, fără așteptare',
+  fonduriCont(478_728.54, { limit_amount: LIMITA }, 21_271.46),
+  { proprii: 0, dedus: true, inAsteptare: 0 },
 )
 
-// Copia din `api/_lib/sumaTrasa.ts` trebuie să dea exact aceeași cifră: dacă
-// se depărtează, agentul raportează alte fonduri proprii decât arată tabloul.
 console.log('\naceeași regulă în aplicație și în contextul agentului')
 
-const intrari = [
-  { metric: { zi: '2026-12-09', valoare: METRIC }, ziuaSincronizarii: '2026-12-10', limita: LIMITA, sold: XPCD },
-  { metric: null, ziuaSincronizarii: '2026-12-10', limita: LIMITA, sold: XPCD },
-  { metric: { zi: '2026-12-09', valoare: METRIC }, ziuaSincronizarii: '2026-12-11', limita: LIMITA, sold: XPCD },
-  { metric: { zi: '2026-12-05', valoare: 94_489.9 }, ziuaSincronizarii: null, limita: LIMITA, sold: XPCD },
-  { metric: null, ziuaSincronizarii: '2026-12-10', limita: LIMITA, sold: 520_000 },
-  { metric: null, ziuaSincronizarii: '2026-12-10', limita: null, sold: XPCD },
+const metrici = [
+  { zi: '2026-12-11', valoare: METRIC },
+  { zi: '2026-12-07', valoare: METRIC },
+  null,
 ]
-
-for (const [i, intrare] of intrari.entries()) {
-  const aplicatie = alegeSumaTrasa({ ...intrare, azi: '2026-12-10' })
-  const agent = alegeAgent(intrare)
+for (const [i, m] of metrici.entries()) {
+  const aplicatie = alegeSumaTrasa({ metric: m, azi: '2026-12-11' })
+  const agent = alegeAgent(m)
   verifica(
-    `cazul ${i + 1}: aceeași valoare, aceeași sursă, aceeași zi`,
+    `suma trasă, cazul ${i + 1}`,
     { valoare: agent.valoare, sursa: agent.sursa, zi: agent.zi },
     { valoare: aplicatie.valoare, sursa: aplicatie.sursa, zi: aplicatie.zi },
+  )
+}
+
+const solduri: [number, number | null][] = [
+  [XPCD, METRIC], [480_000, METRIC], [XPCD, null], [478_728.54, 21_271.46],
+]
+for (const [i, [sold, trasa]] of solduri.entries()) {
+  verifica(
+    `bani proprii, cazul ${i + 1}`,
+    fonduriAgent(sold, LIMITA, trasa),
+    fonduriCont(sold, { limit_amount: LIMITA }, trasa),
+  )
+  verifica(
+    `disponibil, cazul ${i + 1}`,
+    disponibilAgent(LIMITA, trasa),
+    disponibilPeLinie(LIMITA, trasa),
   )
 }
 

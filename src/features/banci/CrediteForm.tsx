@@ -206,7 +206,7 @@ export function CrediteForm() {
             <p className="mt-1 text-xs text-[var(--text-3)]">
               {NUME_FEL[c.kind]}
               {eLiniaAutomata(c)
-                ? ` · ${trasaING.sursa === 'sold' ? 'calculat din sold' : `din raportul agentului${trasaING.zi ? ` pentru ${data(trasaING.zi)}` : ''}`}`
+                ? ` · ${trasaING.zi ? `din raportul agentului pentru ${data(trasaING.zi)}` : 'cifra agentului lipsește'}`
                 : ` · la ${data(c.balance_date)}`}
               {c.limit_amount != null && ` · limită ${bani(c.limit_amount)}`}
               {c.monthly_payment != null && ` · rată ${bani(c.monthly_payment)}`}

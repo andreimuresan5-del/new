@@ -9,7 +9,7 @@
 // Tabelele sunt cele din migrarea 20261205000001, prefixate `cfo_`.
 // Variabile de mediu: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, AGENT_TOKEN.
 
-import { alegeSumaTrasa } from '../_lib/sumaTrasa'
+import { alegeSumaTrasa, disponibilPeLinie, fonduriCont } from '../_lib/sumaTrasa'
 import { db, guard, type Req, type Res } from '../_lib/agent'
 
 const TIMEZONE = 'Europe/Bucharest'
@@ -95,29 +95,28 @@ export default async function handler(req: Req, res: Res) {
   // în ziua în care ar intra bani pe POS, linia s-ar scădea din contul greșit și
   // fondurile proprii ar ieși greșite fără ca nimeni să vadă de ce.
   let own_funds_total = 0
+  // Sumele pe drum la bancă, raportate separat. NU se scad din own_funds_total.
+  let pending_total = 0
 
   const bank_accounts = (conturi.data ?? []).map((c) => {
     const b = bancaDupaId.get(c.institution_id)
     const linie = (liniiCredit ?? []).find((l) => l.account_id === c.id)
     const limita = linie?.limit_amount == null ? null : Number(linie.limit_amount)
 
-    // La ING suma trasă e automată; la o altă linie rămâne cifra scrisă de om.
+    // La ING suma trasă vine din metric; la o altă linie rămâne cifra scrisă de om.
     const aleasa = linie?.bank === 'ING'
-      ? alegeSumaTrasa({
-        metric: trasMetric,
-        ziuaSincronizarii: b?.last_synced_at ? String(b.last_synced_at).slice(0, 10) : null,
-        limita,
-        sold: c.current_balance == null ? null : Number(c.current_balance),
-      })
+      ? alegeSumaTrasa(trasMetric)
       : {
         valoare: linie?.balance == null ? null : Number(linie.balance),
-        sursa: null as 'metric' | 'sold' | null,
+        sursa: null as 'metric' | null,
         zi: linie?.balance_date ?? null,
       }
     const trasa = aleasa.valoare
-    const netrasa = limita != null && trasa != null ? limita - trasa : 0
-    const own = Number(c.current_balance ?? 0) - netrasa
-    if (c.include_in_total) own_funds_total += own
+    const f = fonduriCont(Number(c.current_balance ?? 0), limita, trasa)
+    if (c.include_in_total) {
+      own_funds_total += f.proprii
+      pending_total += f.inAsteptare
+    }
 
     return {
       bank: b?.name ?? null,
@@ -129,15 +128,21 @@ export default async function handler(req: Req, res: Res) {
       // Tipul soldului primit de la bancă. XPCD la ING = „Expected balance",
       // care include linia de credit netrasă.
       balance_type: c.balance_type ?? null,
-      // Banii PROPRII: soldul minus linia netrasă. Asta se compară cu facturile.
-      own_funds: own,
+      // Banii PROPRII: soldul minus linia netrasă, dar NICIODATĂ negativ.
+      // Asta se compară cu facturile.
+      own_funds: f.proprii,
+      // Cât lipsește din sold față de linia netrasă: plăți programate și
+      // autorizări de card pe care banca le-a scăzut deja din `current_balance`,
+      // dar care n-au plecat încă. Nu e o gaură în banii firmei și nu se scade
+      // din own_funds; se raportează ca atare.
+      pending_at_bank: f.inAsteptare,
       credit_line_limit: limita,
       credit_line_drawn: trasa,
-      // Ziua pe care o acoperă suma trasă, când vine din metricul tău de ieri.
-      // Nulă când a fost dedusă din soldul băncii, caz în care e de azi.
+      // Cât a mai rămas de tras: limită − trasă. Niciodată din sold.
+      credit_line_available: disponibilPeLinie(limita, trasa),
+      // Ziua pe care o acoperă suma trasă.
       credit_line_drawn_at: aleasa.zi,
-      // De unde vine: `metric` = cifra ta de ieri; `sold` = limita minus
-      // soldul primit de la ING, care presupune contul măturat la zero.
+      // `metric` = cifra ta; null = n-avem cifra, deci suma trasă e necunoscută.
       credit_line_drawn_source: aleasa.sursa,
       include_in_total: c.include_in_total,
       is_manual: c.is_manual,
@@ -195,6 +200,8 @@ export default async function handler(req: Req, res: Res) {
     bank_accounts,
     // Suma fondurilor proprii, ca agentul să n-o calculeze singur și altfel.
     own_funds_total,
+    // Sume pe drum la bănci; raportate separat, nu scăzute din own_funds_total.
+    pending_at_bank_total: pending_total,
     known_payees,
   })
 }

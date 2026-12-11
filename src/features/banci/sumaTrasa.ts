@@ -4,20 +4,19 @@
 // clientul Supabase, deci funcțiile se pot proba direct, pe cifre reale
 // (scripts/verifica_suma_trasa.ts). Hook-urile din `api.ts` doar le dau datele.
 
-export type SursaSumeiTrase = 'metric' | 'sold'
-
 export interface AlegereSumaTrasa {
   valoare: number | null
-  sursa: SursaSumeiTrase | null
-  /** Ziua metricului, când cifra vine de acolo. */
+  /** Singura sursă rămasă e metricul; null înseamnă că nu știm. */
+  sursa: 'metric' | null
+  /** Ziua metricului. */
   zi: string | null
   zile: number | null
   /** Metricul are mai mult de două zile: linia s-a putut mișca de atunci. */
   veche: boolean
 }
 
-// Bani, nu zecimale în virgulă mobilă: 500.000 − 478.728,54 dă
-// 21.271,460000000021, iar cifra aia intră mai departe în alte scăderi.
+// Bani, nu zecimale în virgulă mobilă: 500.000 − 473.946,03 dă
+// 26.053,969999999972, iar cifra aia intră mai departe în alte scăderi.
 function bani(v: number): number {
   return Math.round(v * 100) / 100
 }
@@ -28,79 +27,77 @@ export function zileIntre(de_la: string, pana_la: string): number {
   return Math.round((Date.UTC(a2, l2 - 1, z2) - Date.UTC(a1, l1 - 1, z1)) / 86_400_000)
 }
 
-// Suma trasă din linia ING (Extra'ROL).
+// Suma trasă din linia ING (Extra'ROL): NUMAI din metricul `credit_line_drawn`.
 //
-// Până pe 10 dec 2026 era o cifră scrisă de mână în Ținte. Îmbătrânea tăcut:
-// pe 06.12 scria 94.489,90 lei, iar fondurile proprii ieșeau din ea −414,94,
-// când contul curent era de fapt pe zero. O greșeală care n-avea cum să se
-// vadă singură.
+// A fost, pe rând, o cifră scrisă de mână în Ținte (îmbătrânea tăcut) și apoi
+// un metric cu rezervă dedusă din sold: limita − XPCD. Rezerva aia a fost
+// scoasă pe 11 dec 2026, fiindcă dă o sumă trasă prea mare. În ziua aceea:
 //
-// Acum se ia în ordinea asta:
+//   metric (adevărul, verificat în aplicația ING)   26.053,97
+//   limita − XPCD = 500.000 − 456.932,38            43.068
 //
-//   1. ultimul metric `credit_line_drawn` (pe grup), pe care agentul CFO îl
-//      trimite în fiecare dimineață pentru ziua de ieri;
-//   2. dacă lipsește, sau dacă e mai vechi decât sincronizarea băncii:
-//      limita − soldul primit de la ING pe contul liniei, minim zero.
-//
-// Calea a doua presupune că soldul propriu al contului e zero — adevărat
-// pentru un cont pe care banca îl mătură în fiecare seară. Verificat pe
-// 10.12.2026: metricul zilei (21.271,46) și calculul din sold
-// (500.000 − 478.728,54) dau exact aceeași cifră.
+// Diferența de 17k nu e credit tras: XPCD-ul ING scade deja plățile
+// programate și autorizările de card nedecontate. Deci soldul nu spune cât e
+// tras din linie și nu are voie să fie folosit pentru asta. Fără metric,
+// răspunsul cinstit e „nu știm”, nu o cifră plauzibilă și greșită.
 export function alegeSumaTrasa(intrare: {
   metric: { zi: string; valoare: number } | null
-  /** Ziua ultimei sincronizări a băncii, YYYY-MM-DD. */
-  ziuaSincronizarii: string | null
   azi: string
-  limita: number | null
-  /** Soldul XPCD primit de la ING pe contul liniei. */
-  sold: number | null
 }): AlegereSumaTrasa {
-  const { metric, ziuaSincronizarii, azi, limita, sold } = intrare
+  const { metric, azi } = intrare
+  if (!metric) return { valoare: null, sursa: null, zi: null, zile: null, veche: false }
 
-  // „Mai vechi decât sincronizarea": metricul descrie o zi încheiată, iar
-  // sincronizarea de noapte rulează a doua zi dimineața. Deci un metric care
-  // acoperă ziua dinaintea sincronizării e la zi; mai puțin de atât, nu.
-  // Comparat direct cu ziua sincronizării, metricul ar fi ieșit mereu vechi și
-  // prima cale n-ar fi fost folosită niciodată.
-  const laZi = metric != null
-    && (ziuaSincronizarii == null || zileIntre(metric.zi, ziuaSincronizarii) <= 1)
-
-  if (metric && laZi) {
-    const zile = Math.max(0, zileIntre(metric.zi, azi))
-    return { valoare: metric.valoare, sursa: 'metric', zi: metric.zi, zile, veche: zile > 2 }
-  }
-
-  if (limita != null && sold != null) {
-    // Minim zero: un sold mai mare decât limita ar da o sumă trasă negativă,
-    // adică o linie trasă „în minus", ceea ce nu înseamnă nimic.
-    return { valoare: bani(Math.max(0, limita - sold)), sursa: 'sold', zi: null, zile: null, veche: false }
-  }
-
-  return { valoare: null, sursa: null, zi: null, zile: null, veche: false }
+  const zile = Math.max(0, zileIntre(metric.zi, azi))
+  return { valoare: metric.valoare, sursa: 'metric', zi: metric.zi, zile, veche: zile > 2 }
 }
 
-// Soldul propriu al unui cont curent, când banca are linie de credit legată.
+export interface FonduriCont {
+  /** Banii firmei. Niciodată negativi. */
+  proprii: number
+  /** S-a scăzut partea netrasă din linie, deci cifra e o deducție. */
+  dedus: boolean
+  /**
+   * Cât lipsește din XPCD față de linia netrasă, când lipsește.
+   * Sunt sume pe drum la ING — plăți programate, autorizări de card
+   * nedecontate. Se ARATĂ, nu se scad de nicăieri.
+   */
+  inAsteptare: number
+}
+
+// Ce rămâne al firmei din soldul unui cont curent cu linie de credit legată.
 //
-// ING trimite UN SINGUR sold, de tip XPCD („Expected balance"), și acela
-// include linia netrasă: 478k pe ecran sunt aproape în întregime credit
-// neatins, nu bani ai firmei. Nu există câmp separat în API — verificat pe
-// 06.12.2026, răspunsul conține o singură intrare.
+// ING trimite UN SINGUR sold, de tip XPCD („Expected balance"), care include
+// linia netrasă: 456k pe ecran sunt aproape în întregime credit neatins, nu
+// bani ai firmei. Nu există câmp separat în API — verificat pe 06.12.2026,
+// răspunsul conține o singură intrare. Deci partea proprie se DEDUCE:
+// XPCD − (limită − trasă).
 //
-// Deci soldul propriu se DEDUCE: afișat − (limită − tras). E o deducție, nu
-// o cifră primită de la bancă, și pagina spune asta.
-//
-// `trasa` e suma trasă când o știm din altă parte decât din cifra scrisă de om
-// (vezi alegeSumaTrasa). Lipsă, se cade pe `linie.balance`, care pentru
-// creditele nelegate rămâne singura sursă.
-export function soldPropriu(
+// Dar scăderea poate ieși negativă, fiindcă XPCD-ul a scăzut deja sume care
+// n-au plecat încă. Pe 11.12.2026: 456.932,38 − 473.946,03 = −17.013,65.
+// Asta NU înseamnă bani proprii negativi. Cât timp linia e trasă, contul stă
+// pe linie: orice încasare rambursează linia întâi, deci partea proprie e
+// practic zero. Minusul e marfă pe drum, și se arată separat.
+export function fonduriCont(
   soldAfisat: number,
-  linie: { limit_amount: number | null; balance: number | null } | undefined,
-  trasa?: number | null,
-): { valoare: number; dedus: boolean } {
-  const folosit = trasa ?? linie?.balance ?? null
-  if (!linie || linie.limit_amount == null || folosit == null) {
-    return { valoare: soldAfisat, dedus: false }
+  linie: { limit_amount: number | null } | undefined,
+  trasa: number | null,
+): FonduriCont {
+  if (!linie || linie.limit_amount == null || trasa == null) {
+    return { proprii: soldAfisat, dedus: false, inAsteptare: 0 }
   }
-  const netrasa = linie.limit_amount - folosit
-  return { valoare: bani(soldAfisat - netrasa), dedus: true }
+  const netrasa = bani(linie.limit_amount - trasa)
+  const brut = bani(soldAfisat - netrasa)
+  return {
+    proprii: Math.max(0, brut),
+    dedus: true,
+    inAsteptare: brut < 0 ? bani(-brut) : 0,
+  }
+}
+
+/** Cât a mai rămas de tras din linie. Din limită și trasă, niciodată din sold. */
+export function disponibilPeLinie(
+  limita: number | null, trasa: number | null,
+): number | null {
+  if (limita == null || trasa == null) return null
+  return bani(limita - trasa)
 }

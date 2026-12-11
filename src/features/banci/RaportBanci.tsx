@@ -94,12 +94,19 @@ export function RaportBanci() {
 
           <div className="self-start rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
             <p className="text-[13px] text-[var(--text-2)]">Bani proprii</p>
-            <p
-              className="cifre mt-1.5 text-[32px] font-bold leading-none tracking-tight"
-              style={{ color: proprii.valoare < 0 ? 'var(--grav-text)' : 'var(--text)' }}
-            >
+            <p className="cifre mt-1.5 text-[32px] font-bold leading-none tracking-tight">
               {proprii.seIncarca ? '—' : lei(proprii.valoare)}
             </p>
+            {/* Minusul dintre soldul băncii și linia netrasă nu e o gaură în
+                banii firmei: sunt plăți programate și autorizări de card pe
+                care XPCD-ul le-a scăzut deja, dar care n-au plecat încă.
+                Se arată, nu se scad. */}
+            {!proprii.seIncarca && proprii.inAsteptare > 0 && (
+              <p className="mt-1.5 text-xs text-[var(--text-3)]">
+                În așteptare la ING: <span className="cifre">{lei(proprii.inAsteptare)}</span> —
+                plăți programate și autorizări de card nedecontate.
+              </p>
+            )}
             {sincronizat && (
               <p className="mt-1.5 text-xs text-[var(--text-3)]">
                 din conturi, sincronizate {new Date(sincronizat).toLocaleString('ro-RO', {
@@ -116,6 +123,17 @@ export function RaportBanci() {
               </p>
             )}
 
+            {limita != null && trasa == null && (
+              <div className="mt-4">
+                <p className="text-[13px] text-[var(--text-2)]">Linie folosită</p>
+                <p className="cifre mt-1 text-[15px] text-[var(--text-3)]">
+                  necunoscut · disponibil —
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-3)]">
+                  Agentul n-a trimis cifra zilei. Din soldul ING nu se poate deduce.
+                </p>
+              </div>
+            )}
             {limita != null && trasa != null && folosit != null && (
               <div className="mt-4 border-t border-[var(--linie)] pt-3">
                 <p className="text-[13px] text-[var(--text-2)]">Linie folosită</p>
@@ -123,6 +141,7 @@ export function RaportBanci() {
                   <span className="font-semibold">{nr0.format(Math.round(trasa))}</span>
                   <span className="text-[var(--text-2)]"> / {nr0.format(Math.round(limita))} lei</span>
                   <span className="ml-2 text-[var(--text-2)]">({nr0.format(Math.round(folosit))}%)</span>
+                  <span className="ml-2 text-[var(--text-2)]">· disponibil {nr0.format(Math.round(limita - trasa))} lei</span>
                 </p>
                 {/* Banda e palidă, ca peste tot: cifra e cea care spune cât. */}
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]">

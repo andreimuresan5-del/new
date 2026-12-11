@@ -5,11 +5,11 @@ import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../auth/AuthContext'
 import { DATORII, useAccounts, useInstitutions } from '../banca/api'
 import { ultima, useMetrici, ziua } from '../metrici/api'
-import { alegeSumaTrasa, soldPropriu, type AlegereSumaTrasa } from './sumaTrasa'
+import { alegeSumaTrasa, disponibilPeLinie, fonduriCont, type AlegereSumaTrasa } from './sumaTrasa'
 
 // Re-exportate de aici fiindcă restul aplicației le cere din `./api`.
-export { alegeSumaTrasa, soldPropriu, zileIntre } from './sumaTrasa'
-export type { AlegereSumaTrasa, SursaSumeiTrase } from './sumaTrasa'
+export { alegeSumaTrasa, disponibilPeLinie, fonduriCont, zileIntre } from './sumaTrasa'
+export type { AlegereSumaTrasa, FonduriCont } from './sumaTrasa'
 
 export type FelCredit = 'credit_termen_lung' | 'linie_credit' | 'leasing'
 
@@ -148,8 +148,14 @@ export function linieDeCredit(credite: Credit[]): Credit | undefined {
 // `./sumaTrasa`, unde se pot și proba.
 export interface SumaTrasa extends AlegereSumaTrasa {
   limita: number | null
-  /** Soldul XPCD primit de la ING pe contul liniei. */
+  /**
+   * Soldul XPCD primit de la ING pe contul liniei. Se arată, dar NU intră în
+   * niciun calcul al liniei: el scade deja plăți programate și autorizări de
+   * card nedecontate, deci nu spune cât e tras.
+   */
   sold: number | null
+  /** Limită − trasă. Niciodată din sold. */
+  disponibil: number | null
   linie: Credit | undefined
   seIncarca: boolean
 }
@@ -172,24 +178,15 @@ export function useSumaTrasaING(): SumaTrasa {
 
   const gol: SumaTrasa = {
     valoare: null, sursa: null, zi: null, zile: null, veche: false,
-    limita, sold, linie, seIncarca,
+    limita, sold, disponibil: null, linie, seIncarca,
   }
   if (seIncarca || !linie) return gol
 
-  const sincronizat = cont
-    ? (institutii.data ?? []).find((i) => i.id === cont.institution_id)?.last_synced_at ?? null
-    : null
-
-  return {
-    ...gol,
-    ...alegeSumaTrasa({
-      metric: ultima(metrici.data ?? [], 'credit_line_drawn', null),
-      ziuaSincronizarii: sincronizat ? ziua(new Date(sincronizat)) : null,
-      azi: ziua(new Date()),
-      limita,
-      sold,
-    }),
-  }
+  const aleasa = alegeSumaTrasa({
+    metric: ultima(metrici.data ?? [], 'credit_line_drawn', null),
+    azi: ziua(new Date()),
+  })
+  return { ...gol, ...aleasa, disponibil: disponibilPeLinie(limita, aleasa.valoare) }
 }
 
 // Fondurile proprii ale firmei: banii din conturi, FĂRĂ linia de credit netrasă.
@@ -210,20 +207,25 @@ export function useFonduriProprii() {
   // Se merge pe CONTURI, nu pe bănci: linia de credit e legată de contul ei.
   let total = 0
   let dedus = false
+  let inAsteptare = 0
   for (const cont of curente) {
     const linie = (credite.data ?? []).find(
       (c) => c.kind === 'linie_credit' && c.account_id === cont.id,
     )
-    // Pentru linia ING suma trasă vine automat, nu din cifra scrisă de om.
+    // Pentru linia ING suma trasă vine din metricul agentului. Lipsă, nu se
+    // scade nimic: mai bine soldul brut decât o deducere dintr-o cifră ghicită.
     const trasa = linie && linie.id === trasaING.linie?.id ? trasaING.valoare : null
-    const p = soldPropriu(cont.current_balance ?? 0, linie, trasa)
-    if (p.dedus) dedus = true
-    total += p.valoare
+    const f = fonduriCont(cont.current_balance ?? 0, linie, trasa)
+    if (f.dedus) dedus = true
+    total += f.proprii
+    inAsteptare += f.inAsteptare
   }
 
   return {
     valoare: total,
     dedus,
+    // Sumele pe drum la bancă: se arată, nu se scad din total.
+    inAsteptare,
     seIncarca: institutii.isLoading || conturi.isLoading || credite.isLoading || trasaING.seIncarca,
   }
 }

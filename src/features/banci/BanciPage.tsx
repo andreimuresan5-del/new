@@ -22,7 +22,7 @@ import { ultima, useMetrici } from '../metrici/api'
 import { METRICI_FOLOSITE } from '../taburi/config'
 import { RaportBanci } from './RaportBanci'
 import {
-  BANCI, CULOARE_STARE, linieDeCredit, NUME_FEL, rataEInPericol, soldPropriu,
+  BANCI, CULOARE_STARE, disponibilPeLinie, fonduriCont, linieDeCredit, NUME_FEL, rataEInPericol,
   stareaLegaturii, useCredite, useFonduriProprii, useSumaTrasaING, type Credit,
 } from './api'
 import { SumaTrasaText } from './SumaTrasa'
@@ -184,15 +184,17 @@ function despreBanca(nume: string, d: ReturnType<typeof useBani>) {
   const stare = stareaLegaturii(institutie?.last_synced_at)
   const soldAfisat = conturi.reduce((s, a) => s + (a.current_balance ?? 0), 0)
   const linie = linieDeCredit(credite)
-  // La linia ING suma trasă e automată (metricul agentului, ori deducerea din
-  // sold); la oricare alta rămâne cifra scrisă de om.
+  // La linia ING suma trasă vine din metricul agentului; la oricare alta
+  // rămâne cifra scrisă de om.
   const trasa = linie && linie.id === d.trasaING.linie?.id ? d.trasaING.valoare : null
   const folosit = trasa ?? linie?.balance ?? null
-  const propriu = soldPropriu(soldAfisat, linie, trasa)
-  const netrasa = linie?.limit_amount != null && folosit != null
-    ? linie.limit_amount - folosit
-    : null
-  return { institutie, conturi, credite, stare, soldAfisat, propriu, linie, netrasa, folosit }
+  const fonduri = fonduriCont(soldAfisat, linie, folosit)
+  // Disponibilul pe linie = limită − trasă. NU din sold: XPCD-ul ING scade
+  // deja plăți programate și autorizări de card nedecontate.
+  const disponibilLinie = disponibilPeLinie(linie?.limit_amount ?? null, folosit)
+  return {
+    institutie, conturi, credite, stare, soldAfisat, fonduri, linie, disponibilLinie, folosit,
+  }
 }
 
 // ---------- nivelul 1 ----------
@@ -422,20 +424,37 @@ export function BanciNivel2Conturi() {
               }
             >
               <Cifra
-                eticheta={b.propriu.dedus ? 'Sold propriu cont curent' : 'Cont curent'}
-                valoare={b.stare === 'nelegat' ? 'nelegat' : leiExact(b.propriu.valoare)}
+                eticheta={b.fonduri.dedus ? 'Bani proprii cont curent' : 'Cont curent'}
+                valoare={b.stare === 'nelegat' ? 'nelegat' : leiExact(b.fonduri.proprii)}
                 slab={b.stare === 'nelegat'}
               />
+              {/* Sumele pe drum la bancă nu sunt o scădere din banii firmei:
+                  XPCD-ul le-a luat deja, dar ele n-au plecat încă. Se arată
+                  pe rândul lor, ca să se vadă de ce soldul pare mai mic. */}
+              {b.fonduri.inAsteptare > 0 && (
+                <p className="mt-1 text-xs text-[var(--text-3)]">
+                  În așteptare la {b.institutie?.name ?? 'bancă'}:{' '}
+                  <span className="cifre">{leiExact(b.fonduri.inAsteptare)}</span> — plăți
+                  programate și autorizări de card nedecontate, scăzute deja din soldul băncii.
+                </p>
+              )}
               {b.credite.length > 0 && (
                 <div className="mt-3 border-t border-[var(--linie)] pt-2">
-                  {b.linie && b.linie.limit_amount != null && b.folosit != null ? (
-                    <>
-                      <Rand
-                        e="Linie de credit folosită"
-                        v={`${leiExact(b.folosit)} din ${leiExact(b.linie.limit_amount)}`}
-                      />
-                      <Rand e="Disponibil total" v={leiExact(b.propriu.valoare + (b.netrasa ?? 0))} />
-                    </>
+                  {b.linie && b.linie.limit_amount != null ? (
+                    b.folosit != null ? (
+                      <>
+                        <Rand
+                          e="Linie de credit folosită"
+                          v={`${leiExact(b.folosit)} din ${leiExact(b.linie.limit_amount)}`}
+                        />
+                        <Rand e="Disponibil pe linie" v={leiExact(b.disponibilLinie)} />
+                      </>
+                    ) : (
+                      <>
+                        <Rand e="Linie de credit folosită" v="necunoscut" slab />
+                        <Rand e="Disponibil pe linie" v="—" slab />
+                      </>
+                    )
                   ) : null}
                   {b.credite
                     .filter((c) => c.kind !== 'linie_credit' || c.limit_amount == null)
