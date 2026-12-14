@@ -51,21 +51,42 @@ export function casetaDinRaport(
 
 // Caseta, din cel mai recent raport care o conține pentru locația cerută.
 //
-// `doarFelul` restrânge căutarea la un fel de raport. În tabul Vânzări asta e
-// obligatoriu: acolo perioada aleasă de om ALEGE sursa, iar o casetă scrisă
-// într-un raport zilnic n-are voie să apară sub „Săptămâna". Un „−8,9% vs
-// sâmbăta trecută" citit sub titlul „Luna" e o minciună pe care n-o prinde
-// nimeni la timp. Restul taburilor n-au felul fixat și caută peste tot.
+// Cine cheamă hotărăște din CE rapoarte se caută. În tabul Vânzări lista e
+// restrânsă la felul perioadei alese: o casetă scrisă într-un raport zilnic
+// n-are voie să apară sub „Săptămâna". Un „−8,9% vs sâmbăta trecută" citit
+// sub titlul „Luna" e o minciună pe care n-o prinde nimeni la timp.
 export function casetaProaspata(
   rapoarte: Report[], id: string, locatie: AlegereLocatie,
-  doarFelul?: Report['kind'],
 ): CasetaProaspata | null {
-  const candidate = doarFelul ? rapoarte.filter((r) => r.kind === doarFelul) : rapoarte
-  for (const raport of dupaProspetime(candidate)) {
+  for (const raport of dupaProspetime(rapoarte)) {
     const g = casetaDinRaport(raport, id, locatie)
     if (g) return { ...g, raport }
   }
   return null
+}
+
+// ---------- rapoartele lunii în curs ----------
+
+/** Prima zi a lunii în care suntem, ora României, ca YYYY-MM-DD. */
+export function inceputulLunii(acum = new Date()): string {
+  const azi = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(acum)
+  return `${azi.slice(0, 7)}-01`
+}
+
+// Rapoartele lunare ALE LUNII ÎN CURS, cele mai noi întâi.
+//
+// Filtrul e pe `period_start`, nu pe fel: raportul de închidere al lunii
+// trecute e tot `monthly`, dar începe pe 1 ale lunii trecute, deci cade de la
+// sine. Altfel, pe 1 ale lunii, închiderea lunii trecute — scrisă chiar atunci,
+// deci cea mai nouă — ar fi apărut ca „luna curentă". În tabul Rapoarte, la
+// „Lunar", rămân vizibile amândouă: acolo nu se filtrează nimic.
+export function rapoarteleLuniiCurente(rapoarte: Report[], acum = new Date()): Report[] {
+  const intai = inceputulLunii(acum)
+  return dupaProspetime(rapoarte.filter(
+    (r) => r.kind === 'monthly' && r.period_start === intai,
+  ))
 }
 
 // ---------- din ce perioadă e caseta ----------
@@ -94,6 +115,27 @@ export function perioadaCasetei(raport: Report): string {
     (Date.parse(`${pana_la}T00:00:00Z`) - Date.parse(`${de_la}T00:00:00Z`)) / 86_400_000,
   ) + 1
   if (zile >= 6 && zile <= 8) return `săpt. ${zi(de_la)}–${zi(pana_la)}`
+  if (lunaInCurs(raport)) return `luna până la ${zi(pana_la)}`
   if (zile >= 28 && zile <= 31) return `luna ${zi(de_la)}–${zi(pana_la)}`
   return `${zi(de_la)}–${zi(pana_la)}`
+}
+
+// O lună începută, nu una închisă: raport `monthly` care pornește pe 1, se
+// oprește în aceeași lună și nu ajunge la ultima ei zi. Închiderea lunii ia
+// cealaltă ramură. Felul contează: un `adhoc` de trei zile care începe tot pe
+// 1 nu e „luna până la", ci exact cele trei zile.
+function lunaInCurs(raport: Report): boolean {
+  const { kind, period_start: de_la, period_end: pana_la } = raport
+  if (kind !== 'monthly') return false
+  if (!de_la.endsWith('-01')) return false
+  if (de_la.slice(0, 7) !== pana_la.slice(0, 7)) return false
+  const [an, luna] = de_la.split('-').map(Number)
+  const ultima = new Date(Date.UTC(an, luna, 0)).getUTCDate()
+  return Number(pana_la.slice(8, 10)) < ultima
+}
+
+/** Fraza întreagă de sub casete: „din raportul lunii până la 13.12". */
+export function sursaRaportului(raport: Report): string {
+  if (lunaInCurs(raport)) return `din raportul lunii până la ${zi(raport.period_end)}`
+  return `din raportul de ${perioadaCasetei(raport)}`
 }

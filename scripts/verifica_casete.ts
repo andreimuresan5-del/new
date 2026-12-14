@@ -8,7 +8,9 @@
 //
 // Rulare:  npx tsx scripts/verifica_casete.ts
 
-import { casetaProaspata, perioadaCasetei } from '../src/features/cfo/caseteProaspete'
+import {
+  casetaProaspata, inceputulLunii, perioadaCasetei, rapoarteleLuniiCurente, sursaRaportului,
+} from '../src/features/cfo/caseteProaspete'
 import type { Report } from '../src/features/cfo/api'
 
 let cazuri = 0
@@ -120,9 +122,12 @@ verifica(
   true,
 )
 
+// Restrângerea e a celui care cheamă, nu a funcției: tabul Vânzări îi dă
+// doar rapoartele felului ales, ca o casetă dintr-un zilnic să nu apară sub
+// „Săptămâna".
 verifica(
-  'felul cerut restrânge căutarea (regula tabului Vânzări)',
-  casetaProaspata(RAPOARTE, 'stocuri-gestiuni', 'grup', 'weekly')?.c.value,
+  'lista restrânsă de apelant (regula tabului Vânzări)',
+  casetaProaspata(RAPOARTE.filter((r) => r.kind === 'weekly'), 'stocuri-gestiuni', 'grup')?.c.value,
   70,
 )
 
@@ -136,6 +141,61 @@ verifica('o lună', perioadaCasetei(
   raport('monthly', '2026-11-01', '2026-11-30', '2026-12-01', [])), 'luna 01.11–30.11')
 verifica('altceva', perioadaCasetei(
   raport('adhoc', '2026-12-01', '2026-12-03', '2026-12-04', [])), '01.12–03.12')
+
+console.log('\nrapoartele lunii în curs')
+
+// 14 dec 2026: luna în curs începe pe 1 dec. Închiderea lui noiembrie e tot
+// `monthly`, dar începe pe 1 nov — n-are ce căuta pe luna curentă.
+const ACUM = new Date('2026-12-14T09:00:00Z')
+const LUNARE: Report[] = [
+  raport('monthly', '2026-11-01', '2026-11-30', '2026-12-01', [
+    caseta('vz-canale', null, 11),
+  ]),
+  raport('monthly', '2026-12-01', '2026-12-13', '2026-12-14', [
+    caseta('vz-canale', null, 22),
+    caseta('vz-canale-astur', 1, 23),
+    caseta('vz-canale-dr', 2, 24),
+    caseta('mz-profit', null, 25),
+  ]),
+  raport('monthly', '2026-12-01', '2026-12-12', '2026-12-13', [
+    caseta('vz-canale', null, 20),
+    caseta('vz-top-flop', null, 21),
+  ]),
+]
+
+verifica('prima zi a lunii', inceputulLunii(ACUM), '2026-12-01')
+
+verifica(
+  'închiderea lunii trecute NU intră în luna curentă',
+  rapoarteleLuniiCurente(LUNARE, ACUM).map((r) => `${r.period_start}→${r.period_end}`),
+  ['2026-12-01→2026-12-13', '2026-12-01→2026-12-12'],
+)
+
+const aleLunii = rapoarteleLuniiCurente(LUNARE, ACUM)
+
+verifica('caseta lunii, grup → cel mai recent raport al lunii',
+  casetaProaspata(aleLunii, 'vz-canale', 'grup')?.c.value, 22)
+verifica('caseta lunii, Astur', casetaProaspata(aleLunii, 'vz-canale', 1)?.c.value, 23)
+verifica('caseta lunii, DR', casetaProaspata(aleLunii, 'vz-canale', 2)?.c.value, 24)
+verifica('o casetă care a căzut din raportul mai nou nu dispare',
+  casetaProaspata(aleLunii, 'vz-top-flop', 'grup')?.c.value, 21)
+verifica('casetă de meniul zilei pe lună', casetaProaspata(aleLunii, 'mz-profit', 'grup')?.c.value, 25)
+
+verifica(
+  'eticheta lunii începute',
+  perioadaCasetei(raport('monthly', '2026-12-01', '2026-12-13', '2026-12-14', [])),
+  'luna până la 13.12',
+)
+verifica(
+  'fraza de sub casete',
+  sursaRaportului(raport('monthly', '2026-12-01', '2026-12-13', '2026-12-14', [])),
+  'din raportul lunii până la 13.12',
+)
+verifica(
+  'luna închisă rămâne cum era',
+  perioadaCasetei(raport('monthly', '2026-11-01', '2026-11-30', '2026-12-01', [])),
+  'luna 01.11–30.11',
+)
 
 console.log(`\n${cazuri - cazute}/${cazuri} au trecut`)
 process.exit(cazute === 0 ? 0 : 1)

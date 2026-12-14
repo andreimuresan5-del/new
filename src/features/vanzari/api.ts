@@ -9,7 +9,9 @@ import { useMemo } from 'react'
 import type { Caseta, Report, Severity } from '../cfo/api'
 import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
-import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
+import {
+  casetaProaspata, perioadaCasetei, rapoarteleLuniiCurente,
+} from '../cfo/caseteProaspete'
 import {
   azi, cuZile, inceputDeLuna, locatiiCuDate, tintaCurenta, useMetrici, useTinte,
   valoareaZilei, type Metrica, type Tinta,
@@ -225,14 +227,28 @@ export function useVanzari(perioada: Perioada, locatie: AlegereLocatie) {
     const toate = rapoarte.data ?? []
     const zilnic = ultimulRaport(toate, 'daily')
     const saptamanal = ultimulRaport(toate, 'weekly')
-    const raport = perioada === 'ieri' ? zilnic : perioada === 'saptamana' ? saptamanal : null
+
+    // Din ce rapoarte se caută casetele perioadei alese. Pe „Luna" nu mai e
+    // o listă goală: agentul trimite zilnic un raport `monthly` al lunii în
+    // curs (1 ale lunii → ieri). Până pe 11 dec 2026 aici era `null`, deci
+    // toate casetele de sub „Luna" scriau „fără date încă", oricât ar fi
+    // trimis agentul.
+    const aleLunii = rapoarteleLuniiCurente(toate)
+    const candidate = perioada === 'ieri'
+      ? toate.filter((r) => r.kind === 'daily')
+      : perioada === 'saptamana'
+        ? toate.filter((r) => r.kind === 'weekly')
+        : aleLunii
+    const raport = perioada === 'ieri' ? zilnic : perioada === 'saptamana' ? saptamanal : (aleLunii[0] ?? null)
 
     const idCifra = locatie === 'grup' ? 'grup' : locatie === 1 ? 'astur' : 'dr'
     let cifra: CifraMare | null = null
     if (perioada === 'luna') {
+      // Cifra mare a lunii rămâne calculată din vânzările zilnice, pe aceeași
+      // fereastră de calendar lună de lună. Raportul lunar dă casetele de jos.
       cifra = cifraLunii(metrici.data ?? [], tinte.data ?? [], locatie)
     } else if (raport) {
-      const gasit = casetaProaspata(toate, idCifra, 'grup', raport.kind)
+      const gasit = casetaProaspata(candidate, idCifra, 'grup')
       const c = gasit?.c
       if (c && gasit) {
         cifra = {
@@ -246,7 +262,7 @@ export function useVanzari(perioada: Perioada, locatie: AlegereLocatie) {
     }
 
     return {
-      toate, raport, zilnic, saptamanal, cifra,
+      toate, candidate, raport, zilnic, saptamanal, cifra,
       metrici: metrici.data ?? [],
       tinte: tinte.data ?? [],
       seIncarca: rapoarte.isLoading || metrici.isLoading || tinte.isLoading,

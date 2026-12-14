@@ -8,7 +8,9 @@
 import { useMemo } from 'react'
 import type { Report, Severity, Unitate } from '../cfo/api'
 import { useReports } from '../cfo/api'
-import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
+import {
+  casetaProaspata, perioadaCasetei, rapoarteleLuniiCurente,
+} from '../cfo/caseteProaspete'
 import {
   azi, cuZile, inceputDeLuna, useMetrici, valoareaZilei, type Metrica,
 } from '../metrici/api'
@@ -298,14 +300,21 @@ export function useMeniulZilei(perioada: PerioadaMz, locatie: AlegereLocatie) {
   const metrici = useMetrici(METRICI_MZ)
 
   return useMemo(() => {
-    const aleMz = rapoarteMz(rapoarte.data ?? [])
-    const raport = ultimulRaportMz(rapoarte.data ?? [])
+    const toate = rapoarte.data ?? []
+
+    // Pe „Luna" se citește raportul `monthly` al lunii în curs; pe
+    // „Săptămâna", rapoartele de meniul zilei. Până pe 11 dec 2026 pe lună nu
+    // se citea niciun raport, deci casetele de jos scriau mereu „fără date
+    // încă", oricât ar fi trimis agentul.
+    const aleLunii = rapoarteleLuniiCurente(toate)
+    const candidate = perioada === 'luna' ? aleLunii : rapoarteMz(toate)
+    const raport = perioada === 'luna' ? (aleLunii[0] ?? null) : ultimulRaportMz(toate)
 
     let cifra: CifraMare | null = null
     if (perioada === 'luna') {
       cifra = cifraLuniiMz(metrici.data ?? [], locatie)
     } else {
-      const gasit = casetaProaspata(aleMz, 'mz-total', locatie)
+      const gasit = casetaProaspata(candidate, 'mz-total', locatie)
       const c = gasit?.c
       if (c && gasit) {
         cifra = {
@@ -322,7 +331,7 @@ export function useMeniulZilei(perioada: PerioadaMz, locatie: AlegereLocatie) {
     const intrebari = (raport?.decisions ?? []).filter((i) => (i.card_id ?? '').startsWith('mz-'))
 
     return {
-      aleMz, raport, cifra, intrebari,
+      candidate, raport, cifra, intrebari,
       metrici: metrici.data ?? [],
       seIncarca: rapoarte.isLoading || metrici.isLoading,
     }

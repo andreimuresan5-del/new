@@ -10,7 +10,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
 import type { Caseta as CasetaT } from '../cfo/api'
-import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
+import { casetaProaspata, perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { azi } from '../metrici/api'
 import { GraficVanzari } from './GraficVanzari'
 import {
@@ -69,7 +69,7 @@ export function VanzariPage() {
     setParams(noi, { replace: true })
   }
 
-  const { toate, raport, zilnic, cifra, metrici, tinte, seIncarca } = useVanzari(perioada, locatie)
+  const { candidate, raport, zilnic, cifra, metrici, tinte, seIncarca } = useVanzari(perioada, locatie)
   const nume = numeLocatie(locatie)
 
   const { zile, notaAnTrecut } = serieOptSaptamani(metrici, locatie)
@@ -145,10 +145,13 @@ export function VanzariPage() {
             <GraficVanzari zile={zile} tinta={tintaZi} numeLocatie={nume} nota={notaAnTrecut} />
           </div>
 
-          {perioada === 'luna' && (
+          {/* Nota apare DOAR când lipsește raportul lunii. Cât timp el
+              există, casetele de jos se umplu din el, iar textul ar minți. */}
+          {perioada === 'luna' && !raport && (
             <p className="mt-6 text-sm text-[var(--text-2)]">
-              Luna se calculează din vânzările zilnice. Casetele de mai jos se scriu în
-              rapoartele zilnic și săptămânal — alege „Ieri" sau „Săptămâna" ca să le vezi.
+              Luna se calculează din vânzările zilnice. Agentul n-a trimis încă raportul lunii
+              în curs, deci casetele de mai jos sunt goale — alege „Ieri" sau „Săptămâna" ca să
+              vezi cifrele scrise până acum.
             </p>
           )}
 
@@ -157,7 +160,7 @@ export function VanzariPage() {
               // Numai din felul perioadei alese — un zilnic n-are voie să
               // apară sub „Săptămâna" — dar din cel mai recent raport de felul
               // acela care chiar o conține, nu dintr-unul ales o dată pe tab.
-              const gasit = raport ? casetaProaspata(toate, id, locatie, raport.kind) : null
+              const gasit = casetaProaspata(candidate, id, locatie)
               if (gasit && !(gasit.peGrup && locatie !== 'grup')) {
                 return <CasetaMica key={id} c={gasit.c} peGrup={false} />
               }
@@ -178,9 +181,14 @@ export function VanzariPage() {
             }
             return (
               <section key={s.titlu} className="mt-7">
-                <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
-                  {s.titlu}
-                </h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                    {s.titlu}
+                  </h2>
+                  {raport && (
+                    <span className="text-xs text-[var(--text-3)]">{sursaRaportului(raport)}</span>
+                  )}
+                </div>
                 <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{randuri}</ul>
               </section>
             )

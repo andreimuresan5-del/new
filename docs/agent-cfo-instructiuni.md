@@ -207,13 +207,38 @@ Ecranul are două comutatoare — perioadă (Ieri · Săptămâna · Luna) și l
 
 | comutator | ce citește |
 |-----------|------------|
-| Ieri | ultimul raport `kind: daily` |
-| Săptămâna | ultimul raport `kind: weekly` |
-| Luna | nimic din rapoarte — se calculează din `revenue_net` zilnic |
+| Ieri | rapoartele `kind: daily` |
+| Săptămâna | rapoartele `kind: weekly` |
+| Luna | rapoartele `kind: monthly` ALE LUNII ÎN CURS |
 
 O casetă scrisă într-un raport zilnic **nu apare niciodată** sub „Săptămâna" și
 invers. Un „−8,9% vs sâmbăta trecută" citit sub titlul „Luna" e o cifră greșită
 pe care n-o prinde nimeni.
+
+În interiorul felului, fiecare casetă se ia din **cel mai recent raport care o
+conține**, nu dintr-unul singur ales pe tot tabul: o casetă pe care n-ai mai
+trimis-o azi nu dispare, rămâne cea de ieri, cu perioada ei scrisă alături.
+
+#### Raportul lunii în curs (`kind: monthly`)
+
+Trimite-l **în fiecare zi**, cu `period_start` = 1 ale lunii curente și
+`period_end` = ieri. Casetele au aceleași id-uri, fiecare pe grup, `-astur` și
+`-dr`:
+
+`vz-canale`, `vz-volum-bon`, `vz-pranz-seara`, `vz-top-flop`,
+`vz-bar-bucatarie`, `vz-protocol`, `vz-delivery-net`,
+plus cele de meniul zilei: `mz-profit`, `mz-zile`, `mz-feluri`,
+`mz-din-partea-casei`.
+
+Raportul de **închidere a lunii trecute** e tot `kind: monthly`, dar cu
+`period_start` = 1 ale lunii trecute. El nu apare sub „Luna" — filtrul e pe
+`period_start`, nu pe fel — dar rămâne vizibil în tabul Rapoarte, la „Lunar".
+Altfel, pe 1 ale lunii, închiderea scrisă chiar atunci ar fi fost cea mai nouă
+și ar fi apărut ca lună curentă.
+
+**Cifra mare de pe „Luna" NU vine din raport**: se calculează din `revenue_net`
+zilnic, pe aceeași fereastră de calendar lună de lună. Raportul lunar dă
+casetele de dedesubt.
 
 Raportul săptămânal poate avea până la **60 de casete** (`cards`). Ce trece
 peste se taie de la coadă — raportul nu mai e respins — și tăierea se vede în
@@ -273,8 +298,13 @@ Aceeași formă ca la Vânzări: perioadă (Săptămâna · Luna) și locație
 
 | comutator | ce citește |
 |-----------|------------|
-| Săptămâna | ultimul raport de meniul zilei |
-| Luna | `mz_count`, `mz_revenue`, `mz_profit`, `mz_margin` pe zilele lucrătoare |
+| Săptămâna | rapoartele de meniul zilei |
+| Luna | rapoartele `kind: monthly` ale lunii în curs (vezi mai sus) |
+
+Cifra mare pe „Luna" se calculează tot din `mz_count`, `mz_revenue`,
+`mz_profit`, `mz_margin` pe zilele lucrătoare; casetele de dedesubt vin din
+raportul lunar, cu id-urile `mz-profit`, `mz-zile`, `mz-feluri`,
+`mz-din-partea-casei`.
 
 **Raportul** e `kind: adhoc`, cu `headline` care începe cu „Meniul zilei:".
 Pagina îl recunoaște după caseta **`mz-total`** — asta e ce deosebește formatul

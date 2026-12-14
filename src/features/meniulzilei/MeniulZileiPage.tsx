@@ -7,7 +7,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
 import { DeDecis } from '../cfo/Casete'
-import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
+import { casetaProaspata, perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { GraficMz } from './GraficMz'
 import {
   LOCATII_ALEGERE, PERIOADE_MZ, douaSaptamani, numeLocatie,
@@ -34,7 +34,7 @@ export function MeniulZileiPage() {
     setParams(noi, { replace: true })
   }
 
-  const { aleMz, raport, cifra, intrebari, metrici, seIncarca } = useMeniulZilei(perioada, locatie)
+  const { candidate, raport, cifra, intrebari, metrici, seIncarca } = useMeniulZilei(perioada, locatie)
   const nume = numeLocatie(locatie)
   const zile = douaSaptamani(metrici, locatie)
 
@@ -67,10 +67,19 @@ export function MeniulZileiPage() {
             <GraficMz zile={zile} numeLocatie={nume} />
           </div>
 
-          {perioada === 'luna' && (
+          {/* Nota apare DOAR când lipsește raportul lunii. Cât timp el
+              există, casetele de jos se umplu din el, iar textul ar minți. */}
+          {perioada === 'luna' && !raport && (
             <p className="mt-6 text-sm text-[var(--text-2)]">
-              Luna se calculează din cifrele zilnice. Casetele de mai jos se scriu în raportul
-              de meniul zilei — alege „Săptămâna" ca să le vezi.
+              Luna se calculează din cifrele zilnice. Agentul n-a trimis încă raportul lunii în
+              curs, deci casetele de mai jos sunt goale — alege „Săptămâna" ca să vezi cifrele
+              scrise până acum.
+            </p>
+          )}
+          {perioada === 'luna' && raport && (
+            <p className="mt-6 text-sm text-[var(--text-2)]">
+              Cifra mare se calculează din cifrele zilnice; casetele de mai jos vin{' '}
+              {sursaRaportului(raport)}.
             </p>
           )}
 
@@ -78,9 +87,7 @@ export function MeniulZileiPage() {
             {GRILA.map(({ titlu, id }) => {
               // Din cel mai recent raport de meniul zilei care chiar are
               // caseta, nu dintr-unul ales o dată pentru tot tabul.
-              const gasit = perioada === 'saptamana'
-                ? casetaProaspata(aleMz, id, locatie)
-                : null
+              const gasit = casetaProaspata(candidate, id, locatie)
               return (
                 <section key={id}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
