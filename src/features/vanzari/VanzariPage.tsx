@@ -20,29 +20,31 @@ import {
 
 interface Sectiune {
   titlu: string
-  casete: { id: string; doarSaptamanal?: boolean; seAduna?: boolean }[]
+  casete: { id: string; seAduna?: boolean }[]
   // Casetele `delivery-<locație>` din raportul zilnic: întârzieri și timpi de
   // pregătire, nu lei. Nu se adună și n-au ce căuta sub Săptămâna sau Luna.
   problemeLivrare?: boolean
 }
 
-// Casetele marcate `doarSaptamanal` nu se scriu în raportul zilnic: prânz vs
-// seară, top/flop și bar/bucătărie se calculează pe o săptămână. Lipsa lor la
-// „Ieri" nu e o gaură, e calendarul — și se scrie ca atare.
+// Până pe 14 dec 2026, prânz vs seară, top/flop și bar/bucătărie erau marcate
+// „doar săptămânal": lipsa lor la „Ieri" scria „vine în raportul de luni",
+// fiindcă se calculau pe o săptămână. Acum agentul le trimite zilnic, și
+// flash-ul la fel. Marcajul a dispărut: dacă lipsesc, lipsesc — „fără date
+// încă", ca oricare alta.
 const SECTIUNI: Sectiune[] = [
   {
     titlu: 'De ce',
     casete: [
       { id: 'vz-canale' },
       { id: 'vz-volum-bon' },
-      { id: 'vz-pranz-seara', doarSaptamanal: true },
+      { id: 'vz-pranz-seara' },
     ],
   },
   {
     titlu: 'Ce vindem',
     casete: [
-      { id: 'vz-top-flop', doarSaptamanal: true },
-      { id: 'vz-bar-bucatarie', doarSaptamanal: true },
+      { id: 'vz-top-flop' },
+      { id: 'vz-bar-bucatarie' },
     ],
   },
   {
@@ -156,7 +158,7 @@ export function VanzariPage() {
           )}
 
           {SECTIUNI.map((s) => {
-            const randuri = s.casete.map(({ id, doarSaptamanal, seAduna }) => {
+            const randuri = s.casete.map(({ id, seAduna }) => {
               // Numai din felul perioadei alese — un zilnic n-are voie să
               // apară sub „Săptămâna" — dar din cel mai recent raport de felul
               // acela care chiar o conține, nu dintr-unul ales o dată pe tab.
@@ -169,9 +171,6 @@ export function VanzariPage() {
                 if (adunat) return <CasetaMica key={id} c={adunat} peGrup={false} />
               }
               if (gasit) return <CasetaMica key={id} c={gasit.c} peGrup={gasit.peGrup} />
-              if (perioada === 'ieri' && doarSaptamanal) {
-                return <Lipsa key={id} text="vine în raportul de luni" />
-              }
               return <Lipsa key={id} text="fără date încă" />
             })
             if (s.problemeLivrare) {

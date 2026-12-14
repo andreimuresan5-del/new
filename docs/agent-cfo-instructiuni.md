@@ -256,9 +256,11 @@ ea deschide `details_md`. Trimite-le cu `delta_abs`, `delta_pct`, `delta_label`,
 | Ce vindem | `vz-top-flop`, `vz-bar-bucatarie` |
 | Scurgeri | `vz-protocol`, `vz-delivery-net` |
 
-`vz-pranz-seara`, `vz-top-flop` și `vz-bar-bucatarie` se așteaptă **doar în
-raportul săptămânal**: la „Ieri" aplicația scrie „vine în raportul de luni", nu
-un gol. Celelalte, lipsă, scriu „fără date încă" — niciodată 0.
+Toate șapte se așteaptă în **fiecare** raport — zilnic, săptămânal și lunar.
+Până pe 14 dec 2026, `vz-pranz-seara`, `vz-top-flop` și `vz-bar-bucatarie` erau
+tratate ca „doar săptămânale" și la „Ieri" apărea „vine în raportul de luni";
+acum le trimiți zilnic, iar lipsa lor scrie „fără date încă", ca la oricare
+alta. Niciodată 0: zero e o cifră, lipsa nu e.
 
 **Pe locație.** Fiecare subiect vine în trei casete: `vz-canale` (grup, fără
 `location_id`), `vz-canale-astur` (`location_id: 1`) și `vz-canale-dr`
