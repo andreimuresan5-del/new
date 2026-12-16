@@ -403,8 +403,10 @@ Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
 | loc | de unde |
 |-----|---------|
 | cifra mare | caseta `furnizori` |
+| Furnizori vs stoc | caseta `furnizori-stoc` — golul de finanțare, imediat sub cifra mare |
+| Vechimea restanțelor | caseta `furnizori-vechime` |
 | Harta furnizorilor | caseta `furnizori-harta` — întinsă, cu tabelele 🔴/🟡/🟢 deschise |
-| Termene de plată | caseta `furnizori-termene`, întinsă la fel |
+| Termene de plată | caseta `furnizori-termene-convenite` (sau `furnizori-termene`), întinsă la fel |
 | Cumpărări | caseta `furnizori-cumparari` (+ `-astur`, `-dr`) și graficul din `purchases_month` |
 | Vechime | metricii `overdue_payables`, `overdue_30plus`, `overdue_60plus` |
 | Cine | caseta `furnizori-top` |
@@ -412,8 +414,46 @@ Hidroelectrica nu e „a Asturului" doar fiindcă becul arde acolo.
 | Plan de plată | caseta `furnizori-plan` |
 | istoricul | `overdue_payables` și `overdue_30plus` |
 
-`furnizori-harta` și `furnizori-termene` se afișează cu tabelele deschise, nu
+`furnizori-harta` și caseta de termene se afișează cu tabelele deschise, nu
 ascunse sub „detalii": acolo tabelele SUNT conținutul, nu explicația unei cifre.
+
+**`furnizori-termene-convenite` și `furnizori-termene`** sunt acceptate
+amândouă; când vin împreună, câștigă numele nou. Până pe 16 dec 2026 pagina
+căuta numai numele vechi, iar caseta a lipsit din ecran săptămâni la rând fără
+ca nimic să semnaleze.
+
+**Orice casetă cu `tab: "furnizori"` pe care pagina n-o așază anume apare la
+coadă**, sub „Restul casetelor trimise", în ordinea primită. Nu se mai pierde
+nimic: trimite liniștit o casetă nouă și se vede din prima zi, chiar înainte
+să-i facem un loc al ei. Când `tab` lipsește, se deduce din prefixul id-ului.
+
+#### `furnizori-stoc` — golul de finanțare
+
+`value` în RON: **datorii la furnizorii de marfă − stoc**. Pozitiv = marfa de
+pe stoc nu acoperă ce ai de plătit pentru ea. Trimite și `delta_abs`,
+`delta_label`, `light`, `verdict` și `details_md` — toate se afișează, iar
+caseta se desenează ca o cifră mare, nu ca o casetă mică.
+
+#### Graficul de finanțare, pe săptămâni
+
+Șapte metrici, toate pe **`location_id: null`**, scrise **duminica** (un punct
+pe săptămână):
+
+| metric | unit |
+|--------|------|
+| `supplier_financing_gap` | RON |
+| `payables_goods` | RON |
+| `stock_coverage_pct` | pct |
+| `stock_days_total` | days |
+| `supplier_days` | days |
+| `cash_cycle_days` | days |
+| `payables_sales_days` | days |
+
+`supplier_financing_gap` e singura linie desenată și e cea care dă zilele
+graficului: o săptămână fără el nu apare, chiar dacă ceilalți șase există.
+Poate fi negativ — stocul acoperă datoriile — și se desenează sub linia lui
+zero. Ceilalți șase apar în rândul de sub grafic și într-un tabel; nu se
+suprapun pe aceeași imagine, fiindcă lei, procente și zile nu se compară.
 
 **Graficul de cumpărări** citește `purchases_month` pe `location_id` 1 și 2,
 scris în ultima zi a lunii, și desenează ultimele 5 luni cu barele suprapuse —
