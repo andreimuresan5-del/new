@@ -7,10 +7,11 @@
 import { useState } from 'react'
 import { CasetaMica, CifraMarePe, Lipsa } from '../cfo/bucati'
 import { Markdown } from '../cfo/Markdown'
-import { perioadaCasetei } from '../cfo/caseteProaspete'
+import { perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { azi as ziDeAzi } from '../metrici/api'
 import { VechimeBara } from './VechimeBara'
 import { GraficRestante } from './GraficRestante'
+import { GraficFinantare } from './GraficFinantare'
 import { CumparariLuni } from './CumparariLuni'
 import { useFurnizori, type CasetaCuRaport, type CifreTermene, type SaptamanaPlan } from './api'
 
@@ -148,8 +149,9 @@ function Plan({ saptamani, acum, brut }: {
 export function FurnizoriPage() {
   const azi = ziDeAzi()
   const {
-    cifra, harta, termene, cumparari, cumparariAstur, cumparariDr, luni, cifre,
-    top, scadente, plan, saptamani, acum, vechime, restante, seIncarca,
+    cifra, stoc, vechimeCaseta, altele, harta, termene, cumparari, cumparariAstur,
+    cumparariDr, luni, cifre, top, scadente, plan, saptamani, acum, vechime,
+    restante, finantare, seIncarca,
   } = useFurnizori(azi)
 
   return (
@@ -180,6 +182,33 @@ export function FurnizoriPage() {
               </div>
             )}
           </div>
+
+          {/* Golul de finanțare, imediat sub restanță: cele două se citesc
+              împreună. Se desenează cu CifraMarePe, singura care arată și
+              delta_abs, și delta_label — caseta le poartă pe amândouă. */}
+          {stoc && (
+            <section className="mt-5">
+              <Titlu text="Furnizori vs stoc" x={stoc} />
+              <div className="mt-2.5">
+                <CifraMarePe c={{
+                  value: stoc.c.value, unit: stoc.c.unit,
+                  delta_abs: stoc.c.delta_abs ?? null, delta_pct: stoc.c.delta_pct ?? null,
+                  delta_label: stoc.c.delta_label ?? null,
+                  verdict: stoc.c.verdict, light: stoc.c.light, details_md: stoc.c.details_md,
+                  sursa: sursaRaportului(stoc.raport),
+                }} />
+              </div>
+            </section>
+          )}
+
+          {vechimeCaseta && (
+            <section className="mt-7">
+              <Titlu text="Vechimea restanțelor" x={vechimeCaseta} />
+              <ul className="mt-2.5">
+                <CasetaMica c={vechimeCaseta.c} peGrup={false} />
+              </ul>
+            </section>
+          )}
 
           <section className="mt-7">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -263,7 +292,25 @@ export function FurnizoriPage() {
             <div className="mt-2.5">
               <GraficRestante masuratori={restante} />
             </div>
+            <div className="mt-3">
+              <GraficFinantare saptamani={finantare} />
+            </div>
           </section>
+
+          {/* Orice casetă de furnizori pe care pagina n-o așază anume. Stă la
+              coadă, în ordinea primită. Fără secțiunea asta, o casetă nouă
+              trimisă de agent se pierde în tăcere — exact ce s-a întâmplat cu
+              `furnizori-termene-convenite` și `furnizori-vechime`. */}
+          {altele.length > 0 && (
+            <section className="mt-7">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Restul casetelor trimise
+              </h2>
+              <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {altele.map((x) => <CasetaMica key={x.c.id} c={x.c} peGrup={false} />)}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>

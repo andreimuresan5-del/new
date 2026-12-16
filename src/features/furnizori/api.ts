@@ -5,14 +5,24 @@
 
 import { useMemo } from 'react'
 import type { Report } from '../cfo/api'
-import { casetaProaspata, type CasetaProaspata } from '../cfo/caseteProaspete'
+import {
+  casetaProaspata, caseteNecunoscute, type CasetaProaspata,
+} from '../cfo/caseteProaspete'
 import { useReports } from '../cfo/api'
 import { useMetrici, ultima, type Metrica } from '../metrici/api'
+import { saptamaniFinantare } from './finantare'
+
+// Re-exportate de aici fiindcă pagina le cere din `./api`.
+export { saptamaniFinantare } from './finantare'
+export type { SaptamanaFinantare } from './finantare'
 
 export const METRICI_FURNIZORI = [
   'overdue_payables', 'overdue_30plus', 'overdue_60plus', 'debt_due_30d',
   'purchases_month', 'dpo_real_days', 'dpo_contract_days', 'paid_early_avg',
   'suppliers_red',
+  // Golul de finanțare și vecinii lui, scriși săptămânal, pe grup.
+  'supplier_financing_gap', 'payables_goods', 'stock_coverage_pct',
+  'stock_days_total', 'supplier_days', 'cash_cycle_days', 'payables_sales_days',
 ]
 
 // Fiecare casetă se ia din cel mai nou raport care o conține, nu dintr-un
@@ -243,10 +253,30 @@ export function useFurnizori(azi: string) {
     const toate = rapoarte.data ?? []
     const plan = ceaMaiNoua(toate, 'furnizori-plan')
     const saptamani = planDinTabel(plan?.c.details_md, azi)
+
+    // Agentul a trecut de la `furnizori-termene` la `furnizori-termene-convenite`
+    // fără să anunțe, iar pagina căuta numai numele vechi: caseta a dispărut
+    // din ecran săptămâni la rând. Le acceptăm pe amândouă; dacă vin ambele,
+    // câștigă numele nou.
+    const termene = ceaMaiNoua(toate, 'furnizori-termene-convenite')
+      ?? ceaMaiNoua(toate, 'furnizori-termene')
+
+    const asezate = [
+      'furnizori', 'furnizori-stoc', 'furnizori-vechime', 'furnizori-harta',
+      'furnizori-termene-convenite', 'furnizori-termene',
+      'furnizori-cumparari', 'furnizori-cumparari-astur', 'furnizori-cumparari-dr',
+      'furnizori-top', 'furnizori-scadente', 'furnizori-plan',
+    ]
+
     return {
       cifra: ceaMaiNoua(toate, 'furnizori'),
+      // Golul de finanțare: datoriile la furnizorii de marfă minus stocul.
+      stoc: ceaMaiNoua(toate, 'furnizori-stoc'),
+      vechimeCaseta: ceaMaiNoua(toate, 'furnizori-vechime'),
       harta: ceaMaiNoua(toate, 'furnizori-harta'),
-      termene: ceaMaiNoua(toate, 'furnizori-termene'),
+      termene,
+      // Tot ce mai trimite agentul pe tabul ăsta și pagina n-așază anume.
+      altele: caseteNecunoscute(toate, 'furnizori', asezate),
       cumparari: ceaMaiNoua(toate, 'furnizori-cumparari'),
       cumparariAstur: ceaMaiNoua(toate, 'furnizori-cumparari-astur'),
       cumparariDr: ceaMaiNoua(toate, 'furnizori-cumparari-dr'),
@@ -259,6 +289,7 @@ export function useFurnizori(azi: string) {
       acum: saptamani ? saptamanaDeAcum(saptamani, azi) : -1,
       vechime: vechimea(metrici.data ?? []),
       restante: serieRestante(metrici.data ?? []),
+      finantare: saptamaniFinantare(metrici.data ?? []),
       seIncarca: rapoarte.isLoading || metrici.isLoading,
     }
   }, [rapoarte.data, rapoarte.isLoading, metrici.data, metrici.isLoading, azi])

@@ -9,8 +9,11 @@
 // Rulare:  npx tsx scripts/verifica_casete.ts
 
 import {
-  casetaProaspata, inceputulLunii, perioadaCasetei, rapoarteleLuniiCurente, sursaRaportului,
+  casetaProaspata, caseteNecunoscute, inceputulLunii, perioadaCasetei,
+  rapoarteleLuniiCurente, sursaRaportului, tabulCasetei,
 } from '../src/features/cfo/caseteProaspete'
+import { saptamaniFinantare } from '../src/features/furnizori/finantare'
+import type { Metrica } from '../src/features/metrici/api'
 import type { Report } from '../src/features/cfo/api'
 
 let cazuri = 0
@@ -196,6 +199,83 @@ verifica(
   perioadaCasetei(raport('monthly', '2026-11-01', '2026-11-30', '2026-12-01', [])),
   'luna 01.11–30.11',
 )
+
+console.log('\ncasete necunoscute: nimic nu se mai pierde')
+
+function casetaTab(id: string, tab?: string) {
+  return { ...caseta(id, null, 1), ...(tab ? { tab } : {}) }
+}
+
+const CU_FURNIZORI: Report[] = [
+  raport('weekly', '2026-12-07', '2026-12-13', '2026-12-14', [
+    casetaTab('furnizori'),
+    casetaTab('furnizori-termene-convenite'),
+    casetaTab('furnizori-vechime'),
+    casetaTab('furnizori-ceva-nou'),
+    casetaTab('vz-canale'),
+  ] as ReturnType<typeof caseta>[]),
+  raport('weekly', '2026-11-30', '2026-12-06', '2026-12-07', [
+    casetaTab('furnizori-si-mai-nou'),
+    casetaTab('furnizori-ceva-nou'),
+  ] as ReturnType<typeof caseta>[]),
+]
+
+const ASEZATE = ['furnizori', 'furnizori-termene-convenite', 'furnizori-vechime']
+
+verifica(
+  'tabul vine din id când agentul nu-l scrie',
+  [tabulCasetei(caseta('furnizori-stoc', null, 1)), tabulCasetei(caseta('vz-canale', null, 1)),
+    tabulCasetei(caseta('banci-linie', null, 1)), tabulCasetei(caseta('habar-n-am', null, 1))],
+  ['furnizori', 'vanzari', 'banci', null],
+)
+
+verifica(
+  'casetele neașezate ies la coadă, o dată fiecare, cele noi întâi',
+  caseteNecunoscute(CU_FURNIZORI, 'furnizori', ASEZATE).map((x) => x.c.id),
+  ['furnizori-ceva-nou', 'furnizori-si-mai-nou'],
+)
+
+verifica(
+  'o casetă din alt tab nu intră în lista furnizorilor',
+  caseteNecunoscute(CU_FURNIZORI, 'furnizori', ASEZATE).some((x) => x.c.id === 'vz-canale'),
+  false,
+)
+
+verifica(
+  'fără nimic neașezat, lista e goală',
+  caseteNecunoscute(CU_FURNIZORI, 'furnizori',
+    [...ASEZATE, 'furnizori-ceva-nou', 'furnizori-si-mai-nou']).length,
+  0,
+)
+
+console.log('\ngolul de finanțare, pe săptămâni')
+
+function met(metric: string, day: string, value: number, location_id: number | null = null): Metrica {
+  return { metric, day, value, location_id, unit: 'RON', source: 'test' } as Metrica
+}
+
+const METRICI: Metrica[] = [
+  met('supplier_financing_gap', '2026-12-06', 41000),
+  met('payables_goods', '2026-12-06', 70000),
+  met('supplier_financing_gap', '2026-12-13', -3000),
+  met('payables_goods', '2026-12-13', 65000),
+  met('stock_coverage_pct', '2026-12-13', 104.6),
+  met('cash_cycle_days', '2026-12-13', 12.5),
+  // Pe locație: nu se ia, graficul e pe grup.
+  met('supplier_financing_gap', '2026-12-13', 999, 1),
+  // Vecin fără linia principală în aceeași zi: nu face o săptămână.
+  met('supplier_days', '2026-11-29', 30),
+]
+
+const serie = saptamaniFinantare(METRICI)
+
+verifica('doar zilele cu linia principală, în ordine',
+  serie.map((s) => s.zi), ['2026-12-06', '2026-12-13'])
+verifica('golul poate fi negativ', serie[1].gol, -3000)
+verifica('rândul de pe locație nu intră în grup', serie[1].gol !== 999, true)
+verifica('vecinii lipsă rămân null, nu zero',
+  [serie[0].stock_coverage_pct, serie[1].stock_coverage_pct], [null, 104.6])
+verifica('fără metrici, serie goală', saptamaniFinantare([]).length, 0)
 
 console.log(`\n${cazuri - cazute}/${cazuri} au trecut`)
 process.exit(cazute === 0 ? 0 : 1)

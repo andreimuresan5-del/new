@@ -12,7 +12,7 @@
 // că două casete alăturate pot fi din perioade diferite, fiecare își poartă
 // perioada scrisă sub ea.
 
-import type { Caseta, Report } from './api'
+import type { Caseta, Report, TabCaseta } from './api'
 
 export type AlegereLocatie = 'grup' | 1 | 2
 
@@ -138,4 +138,48 @@ function lunaInCurs(raport: Report): boolean {
 export function sursaRaportului(raport: Report): string {
   if (lunaInCurs(raport)) return `din raportul lunii până la ${zi(raport.period_end)}`
   return `din raportul de ${perioadaCasetei(raport)}`
+}
+
+// ---------- casetele unui tab, inclusiv cele pe care nu le știm ----------
+
+// Agentul scrie `tab` pe casetă; când lipsește, se deduce din prefixul id-ului.
+// Un tab greșit ar muta caseta în alt ecran, deci se ia ce spune agentul și
+// abia apoi se ghicește.
+const PREFIXE: { prefix: string; tab: TabCaseta }[] = [
+  { prefix: 'vz-', tab: 'vanzari' },
+  { prefix: 'mz-', tab: 'meniul-zilei' },
+  { prefix: 'stocuri-', tab: 'stocuri' },
+  { prefix: 'banci-', tab: 'banci' },
+  { prefix: 'furnizori', tab: 'furnizori' },
+]
+
+export function tabulCasetei(c: Caseta): TabCaseta | null {
+  if (c.tab) return c.tab
+  return PREFIXE.find((p) => c.id.startsWith(p.prefix))?.tab ?? null
+}
+
+// Casetele unui tab pe care pagina NU le așază ea însăși.
+//
+// Fără asta, o casetă nouă trimisă de agent se pierde în tăcere: pagina
+// citește o listă fixă de id-uri, iar ce nu e în ea nu se vede nicăieri. Așa
+// s-au pierdut `furnizori-termene-convenite` și `furnizori-vechime` până pe
+// 16 dec 2026. Acum ce nu e cunoscut apare la coadă, în ordinea primită, cu
+// raportul din care vine.
+//
+// Se merge raport cu raport, de la cel mai nou: un id se ia o singură dată,
+// din primul raport care îl are.
+export function caseteNecunoscute(
+  rapoarte: Report[], tab: TabCaseta, cunoscute: Iterable<string>,
+): CasetaProaspata[] {
+  const sarite = new Set(cunoscute)
+  const iesite: CasetaProaspata[] = []
+  for (const raport of dupaProspetime(rapoarte)) {
+    for (const c of raport.cards ?? []) {
+      if (sarite.has(c.id)) continue
+      if (tabulCasetei(c) !== tab) continue
+      sarite.add(c.id)
+      iesite.push({ c, raport, peGrup: false })
+    }
+  }
+  return iesite
 }
