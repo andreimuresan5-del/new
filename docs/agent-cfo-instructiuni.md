@@ -361,6 +361,15 @@ util la clic pe cifra mare, dar cifrele desenate se citesc din `cfo_metrics`,
 unde au locație, zi și unitate. Trimite `stock_days_*` cu `location_id` pentru
 fiecare locație; fără ele, barele scriu „fără date încă".
 
+**Metrica se scrie în aceeași rulare cu caseta.** Pe 14.12 la 07:58 a venit
+caseta `food-cost` pentru săptămâna 07–13.12, iar metrica `food_cost_real`
+pentru ziua de 13.12 abia pe 16.12 la 08:22 — aceleași cifre (27,51 grup,
+29,96 Astur, 26,40 DR), dar două zile mai târziu. În zilele alea caseta scria
+un procent pe care graficul nu-l avea, și arăta ca o nepotrivire. Când trimiți
+o casetă care are metrică pereche (`food-cost` → `food_cost_real`,
+`stocuri-gestiuni` → `stock_days_*`, `intrari-vs-vanzari` → `stock_value`),
+scrie-le pe amândouă în aceeași rulare, cu aceeași zi.
+
 **Țintele și pragurile stau în Ținte** (`cfo_targets`), pe metricii
 `stock_days_kitchen`, `stock_days_bar`, `stock_days_tobacco` — citește-le de
 acolo, nu din instrucțiunile astea, ca să nu se depărteze unul de altul:
