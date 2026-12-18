@@ -843,6 +843,40 @@ s-a adeverit.
 Un raport pe perioadă: retrimiterea aceleiași perioade îl înlocuiește, nu
 adaugă un al doilea.
 
+### Verificarea zilnică: numărători rămase nefinalizate
+
+În fiecare rulare zilnică, cheamă `list_stock_count_sessions` pe ultimele 30 de
+zile, fără `warehouseId` (acoperă gestiunile 22–29). Orice sesiune cu `status`
+diferit de `completed` și cu `date` mai veche decât ieri e o numărătoare
+nefinalizată: s-a numărat, dar nu s-a apăsat finalizarea, deci **nu s-a generat
+niciun document de ajustare și nimic din ce s-a numărat n-a intrat pe stoc**.
+
+Pentru fiecare, o alertă:
+
+| câmp | ce pui |
+|------|--------|
+| `type` | `data_quality` |
+| `dedupe_key` | `inventar-nefinalizat-<sessionId>` — o cheie pe sesiune, nu pe zi |
+| `severity` | `yellow`; `red` peste 7 zile deschisă |
+| `title` | numele sesiunii și de câte zile stă |
+| `message` | gestiunile, câte poziții s-au numărat, câte au diferență, și că stocul n-a fost mișcat |
+| `amount_ron` | `countedValue.totalLei` din `get_stock_count_session` — cât valorează marfa numărată degeaba |
+| `evidence` | `sessionId`, `warehouseIds`, `varianceCount`, data numărătorii |
+
+Cazul care a impus regula: sesiunea **314**, „Numărătoarea de dimineață — bar și
+țigări 2026-12-10" (Bar Drunken Rat + Țigări Drunken), 109 poziții numărate toate
+pe 10.12, 54 cu diferență, valoare faptică 25.482 lei, zero documente de
+ajustare — opt zile pe `in_progress`, nesemnalată nicăieri. Din cauza ei food
+cost-ul Drunken Rat pe săptămâna 07–13.12 a ieșit 26,4%, când consumul teoretic
+din Symbai dă 28,7% și cel real 29,1%.
+
+**Și scrie-o în casetă, nu doar în alertă.** Când raportezi food cost pentru o
+perioadă în care o gestiune are o numărătoare nefinalizată sau niciun inventar
+postat, scrie asta în `verdict` — nu doar în `details_md` — și pune `light` pe
+`yellow`. „Subevaluat: barul fără inventar din 30.11" intră în 60 de caractere.
+Avertismentul dinăuntrul tabelului se vede doar la clic, iar metrica
+`food_cost_real` pleacă mai departe fără el.
+
 ## 6. Reguli care nu se negociază
 
 - **Symbai: doar citire.** Nu modifica nimic în Symbai fără acordul explicit al
