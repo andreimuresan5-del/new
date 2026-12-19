@@ -29,6 +29,10 @@ export interface CasetaFixa {
   randuri?: RandCaseta[]
   banda?: Severity
   to?: string
+  // „învechit, ultima actualizare 06.12" când cifra a depășit ritmul ei. Cele
+  // șase casete arată ultima valoare, oricât de veche — fără rândul ăsta, un
+  // runway calculat acum două săptămâni se citește ca fiind de azi.
+  invechit?: string | null
 }
 
 const SCRIS: Record<Severity, string> = {
@@ -54,6 +58,12 @@ export function Caseta({ c }: { c: CasetaFixa }) {
         ) : (
           <p className="mt-1.5 text-sm leading-snug text-[var(--text-3)]">
             {c.lipsa ?? 'Nu avem încă cifra.'}
+          </p>
+        )}
+
+        {c.invechit && (
+          <p className="mt-2 text-sm font-semibold" style={{ color: 'var(--atentie-text)' }}>
+            {c.invechit}
           </p>
         )}
 

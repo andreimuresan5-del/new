@@ -6,6 +6,7 @@
 
 import { useState } from 'react'
 import { CasetaMica, CifraMarePe, Lipsa } from '../cfo/bucati'
+import { etichetaCasetei } from '../cfo/invechire'
 import { Markdown } from '../cfo/Markdown'
 import { perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { azi as ziDeAzi } from '../metrici/api'
@@ -173,6 +174,7 @@ export function FurnizoriPage() {
                 delta_label: cifra.c.delta_label ?? null,
                 verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
                 sursa: `din raportul de ${perioadaCasetei(cifra.raport)}`,
+                invechit: etichetaCasetei(cifra.raport),
               }} />
             ) : (
               <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
@@ -196,6 +198,7 @@ export function FurnizoriPage() {
                   delta_label: stoc.c.delta_label ?? null,
                   verdict: stoc.c.verdict, light: stoc.c.light, details_md: stoc.c.details_md,
                   sursa: sursaRaportului(stoc.raport),
+                  invechit: etichetaCasetei(stoc.raport),
                 }} />
               </div>
             </section>
@@ -205,7 +208,8 @@ export function FurnizoriPage() {
             <section className="mt-7">
               <Titlu text="Vechimea restanțelor" x={vechimeCaseta} />
               <ul className="mt-2.5">
-                <CasetaMica c={vechimeCaseta.c} peGrup={false} />
+                <CasetaMica c={vechimeCaseta.c} peGrup={false}
+                  invechit={etichetaCasetei(vechimeCaseta.raport)} />
               </ul>
             </section>
           )}
@@ -243,7 +247,8 @@ export function FurnizoriPage() {
             </div>
             <ul className="mt-3 grid gap-3 sm:grid-cols-3">
               {([cumparari, cumparariAstur, cumparariDr] as const).map((x, i) => (
-                x ? <CasetaMica key={x.c.id} c={x.c} peGrup={false} />
+                x ? <CasetaMica key={x.c.id} c={x.c} peGrup={false}
+                    invechit={etichetaCasetei(x.raport)} />
                   : <Lipsa key={`gol-${i}`} text="fără date încă" />
               ))}
             </ul>
@@ -262,13 +267,15 @@ export function FurnizoriPage() {
             <section>
               <Titlu text="Cine" x={top} />
               <ul className="mt-2.5">
-                {top ? <CasetaMica c={top.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
+                {top ? <CasetaMica c={top.c} peGrup={false} invechit={etichetaCasetei(top.raport)} />
+                  : <Lipsa text="fără date încă" />}
               </ul>
             </section>
             <section>
               <Titlu text="Când" x={scadente} />
               <ul className="mt-2.5">
-                {scadente ? <CasetaMica c={scadente.c} peGrup={false} /> : <Lipsa text="fără date încă" />}
+                {scadente ? <CasetaMica c={scadente.c} peGrup={false} invechit={etichetaCasetei(scadente.raport)} />
+                  : <Lipsa text="fără date încă" />}
               </ul>
             </section>
           </div>
@@ -307,7 +314,10 @@ export function FurnizoriPage() {
                 Restul casetelor trimise
               </h2>
               <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {altele.map((x) => <CasetaMica key={x.c.id} c={x.c} peGrup={false} />)}
+                {altele.map((x) => (
+                  <CasetaMica key={x.c.id} c={x.c} peGrup={false}
+                    invechit={etichetaCasetei(x.raport)} />
+                ))}
               </ul>
             </section>
           )}

@@ -6,8 +6,10 @@
 // întregi în Rapoarte — pagina asta citește doar formatul nou, cu `mz-total`.
 
 import { useMemo } from 'react'
-import type { Report, Severity, Unitate } from '../cfo/api'
+import type { Report } from '../cfo/api'
+import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
+import { etichetaCasetei } from '../cfo/invechire'
 import {
   casetaProaspata, perioadaCasetei, rapoarteleLuniiCurente,
 } from '../cfo/caseteProaspete'
@@ -33,17 +35,9 @@ export function numeLocatie(l: AlegereLocatie): string {
   return l === 'grup' ? 'grup' : l === 1 ? 'Astur' : 'Drunken Rat'
 }
 
-export interface CifraMare {
-  value: number | null
-  unit: Unitate
-  delta_abs: number | null
-  delta_pct: number | null
-  delta_label: string | null
-  verdict: string
-  light: Severity | null
-  details_md?: string
-  sursa: string
-}
+// Aceeași formă ca pe celelalte pagini — era copiată aici, iar copia a rămas
+// fără câmpul de învechire când el s-a adăugat în original. Acum e una singură.
+export type { CifraMare }
 
 export const METRICI_MZ = ['mz_count', 'mz_revenue', 'mz_profit', 'mz_margin']
 
@@ -323,6 +317,7 @@ export function useMeniulZilei(perioada: PerioadaMz, locatie: AlegereLocatie) {
           delta_label: c.delta_label ?? null,
           verdict: c.verdict, light: c.light, details_md: c.details_md,
           sursa: `din raportul de meniul zilei, ${perioadaCasetei(gasit.raport)}`,
+          invechit: etichetaCasetei(gasit.raport),
         }
       }
     }

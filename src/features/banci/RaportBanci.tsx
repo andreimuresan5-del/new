@@ -6,6 +6,7 @@
 import { Link } from 'react-router-dom'
 import { Markdown } from '../cfo/Markdown'
 import { CasetaMica, Lipsa } from '../cfo/bucati'
+import { etichetaCasetei } from '../cfo/invechire'
 import { perioadaCasetei } from '../cfo/caseteProaspete'
 import { GraficLinie } from './GraficLinie'
 import { GraficFlux } from './GraficFlux'
@@ -21,10 +22,18 @@ function lei(v: number): string {
 }
 
 function Sursa({ x }: { x: CasetaCuRaport }) {
+  const invechit = etichetaCasetei(x.raport)
   return (
-    <p className="mt-2 text-xs text-[var(--text-3)]">
-      din raportul de {perioadaCasetei(x.raport)}
-    </p>
+    <>
+      {invechit && (
+        <p className="mt-2 text-xs font-semibold" style={{ color: 'var(--atentie-text)' }}>
+          {invechit}
+        </p>
+      )}
+      <p className="mt-2 text-xs text-[var(--text-3)]">
+        din raportul de {perioadaCasetei(x.raport)}
+      </p>
+    </>
   )
 }
 
@@ -174,7 +183,7 @@ export function RaportBanci() {
         </div>
         {d.linie && (
           <ul className="mt-3">
-            <CasetaMica c={d.linie.c} peGrup={false} />
+            <CasetaMica c={d.linie.c} peGrup={false} invechit={etichetaCasetei(d.linie.raport)} />
           </ul>
         )}
       </section>
@@ -201,7 +210,7 @@ export function RaportBanci() {
         </p>
         {d.casetaFlux && (
           <ul className="mt-3">
-            <CasetaMica c={d.casetaFlux.c} peGrup={false} />
+            <CasetaMica c={d.casetaFlux.c} peGrup={false} invechit={etichetaCasetei(d.casetaFlux.raport)} />
           </ul>
         )}
       </section>
@@ -213,7 +222,8 @@ export function RaportBanci() {
         </h2>
         <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {([d.taxe, d.card, d.deClarificat] as const).map((x, i) => (
-            x ? <CasetaMica key={x.c.id} c={x.c} peGrup={false} />
+            x ? <CasetaMica key={x.c.id} c={x.c} peGrup={false}
+                  invechit={etichetaCasetei(x.raport)} />
               : <Lipsa key={`gol-${i}`} text="fără date încă" />
           ))}
         </ul>

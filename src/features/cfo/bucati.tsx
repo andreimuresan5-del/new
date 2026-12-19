@@ -23,6 +23,9 @@ export interface CifraMare {
   details_md?: string
   // De unde vine, scris sub cifră. Perioada nu se deduce din ce scrie agentul.
   sursa: string
+  // „învechit, ultima actualizare 10.12" când cifra a depășit ritmul ei. Null
+  // când e la zi. Vezi `invechire.ts`.
+  invechit?: string | null
 }
 
 export const BANDA: Record<Severity, string> = {
@@ -85,6 +88,14 @@ export function CifraMarePe({ c }: { c: CifraMare }) {
         </span>
       )}
       <span className="mt-2 block text-sm text-[var(--text)]">{c.verdict}</span>
+      {/* Învechirea stă DEASUPRA sursei și e colorată: sursa scrie din ce
+          perioadă e cifra, dar nimeni nu face scăderea în cap în fiecare
+          dimineață, pentru fiecare casetă. */}
+      {c.invechit && (
+        <span className="mt-2 block text-xs font-semibold" style={{ color: 'var(--atentie-text)' }}>
+          {c.invechit}
+        </span>
+      )}
       <span className="mt-2 block text-xs text-[var(--text-3)]">
         {c.sursa}
         {areDetalii && (deschis ? ' · ascunde ▴' : ' · detalii ▾')}
@@ -112,7 +123,9 @@ export function CifraMarePe({ c }: { c: CifraMare }) {
   )
 }
 
-export function CasetaMica({ c, peGrup }: { c: CasetaT; peGrup: boolean }) {
+export function CasetaMica(
+  { c, peGrup, invechit }: { c: CasetaT; peGrup: boolean; invechit?: string | null },
+) {
   const [deschis, setDeschis] = useState(false)
   const areDetalii = !!c.details_md?.trim()
   const continut = (
@@ -129,6 +142,11 @@ export function CasetaMica({ c, peGrup }: { c: CasetaT; peGrup: boolean }) {
         {valoare(c.value, c.unit)}
       </span>
       <span className="mt-2 block text-sm text-[var(--text)]">{c.verdict}</span>
+      {invechit && (
+        <span className="mt-1.5 block text-xs font-semibold" style={{ color: 'var(--atentie-text)' }}>
+          {invechit}
+        </span>
+      )}
       {peGrup && (
         <span className="mt-1.5 block text-xs" style={{ color: 'var(--atentie-text)' }}>
           cifra e pe grup — agentul n-a scris-o pe locație

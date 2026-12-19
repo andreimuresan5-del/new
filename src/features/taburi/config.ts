@@ -57,22 +57,11 @@ export const ISTORIC: Record<string, { metric: string; locatie: number | null | 
   'delivery-dr': { metric: 'delivery_share', locatie: 2, nume: 'Pondere livrări · Drunken Rat' },
 }
 
-// Toate seriile de care are nevoie aplicația. O singură cerere, nu una pe casetă.
-export const METRICI_FOLOSITE = [
-  'revenue_net', 'cash_balance', 'cash_on_hand', 'advances_balance',
-  'overdue_payables', 'food_cost_real', 'runway_days', 'orders', 'avg_check',
-  'delivery_share', 'house_comps', 'purchases_to_sales',
-  'revenue_week', 'orders_week',
-  // indicatorii de pe Acasă
-  'cash_runway_weeks', 'cash_runway_days',
-  'ebitda_mtd', 'ebitda_mtd_pct',
-  'prime_cost_pct', 'prime_cost_basis',
-  'revenue_yoy_pct', 'guests_yoy_pct', 'revenue_4w_trend_pct',
-  'overdue_30plus', 'debt_due_30d',
-  'revenue_per_labour_hour',
-  // fondurile proprii și linia, raportate de agent
-  'own_funds', 'credit_line_drawn', 'cash_runway_line_weeks',
-]
+// Toate seriile de care are nevoie aplicația. O singură cerere, nu una pe
+// casetă. Lista s-a mutat în `cfo/catalog.ts`, de unde o citește și
+// `/api/agent/status`: ce cere aplicația și ce i se raportează agentului nu
+// mai pot fi două lucruri diferite.
+export { METRICI_TABLOU as METRICI_FOLOSITE } from '../cfo/catalog'
 
 // Numele indicatorilor, pentru pagina de istoric.
 export const NUME_INDICATOR: Record<string, { nume: string; unit: 'RON' | 'pct' | 'weeks' }> = {

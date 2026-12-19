@@ -47,7 +47,9 @@ export type Unitate = 'RON' | 'pct' | 'count' | 'days'
 
 // O casetă din raport: o cifră, cât s-a schimbat și ce înseamnă. `details_md`
 // se deschide la clic — nu se arată din start, altfel grila redevine un raport.
-export type TabCaseta = 'vanzari' | 'meniul-zilei' | 'stocuri' | 'banci' | 'furnizori' | 'raport'
+// Tipul stă în `catalog.ts`, ca să poată fi citit și din `api/` (vezi acolo).
+export type { TabCaseta } from './catalog'
+import type { TabCaseta } from './catalog'
 
 export interface Caseta {
   id: string

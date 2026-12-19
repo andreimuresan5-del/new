@@ -7,16 +7,13 @@
 import { useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
 import { casetaProaspata, perioadaCasetei } from '../cfo/caseteProaspete'
+import { CASETE_STOCURI } from '../cfo/catalog'
+import { etichetaCasetei } from '../cfo/invechire'
 import { GestiuniBare } from './GestiuniBare'
 import { GraficStoc } from './GraficStoc'
 import {
   LOCATII_ALEGERE, numeLocatie, useStocuri, type AlegereLocatie,
 } from './api'
-
-const CASETE: { titlu: string; id: string }[] = [
-  { titlu: 'Intrări vs vânzări', id: 'intrari-vs-vanzari' },
-  { titlu: 'Food cost', id: 'food-cost' },
-]
 
 export function StocuriPage() {
   const [params, setParams] = useSearchParams()
@@ -53,6 +50,7 @@ export function StocuriPage() {
                 delta_label: cifra.c.delta_label ?? null,
                 verdict: cifra.c.verdict, light: cifra.c.light, details_md: cifra.c.details_md,
                 sursa: cifra ? `din raportul de ${perioadaCasetei(cifra.raport)}` : 'din raportul agentului',
+                invechit: etichetaCasetei(cifra.raport),
               }} />
             ) : (
               <div className="rounded-[14px] border border-dashed border-[var(--linie-tare)] px-5 py-6">
@@ -68,7 +66,7 @@ export function StocuriPage() {
           </div>
 
           <div className="mt-6 grid gap-x-3 gap-y-6 sm:grid-cols-2">
-            {CASETE.map(({ titlu, id }) => {
+            {CASETE_STOCURI.map(({ titlu, id }) => {
               // Fiecare casetă din raportul ei: zilnicul și săptămânalul stau
               // unul lângă altul, deci perioada se scrie sub fiecare.
               const gasit = casetaProaspata(toate, id, locatie)
@@ -86,7 +84,8 @@ export function StocuriPage() {
                   </div>
                   <ul className="mt-2.5">
                     {gasit
-                      ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup} />
+                      ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup}
+                          invechit={etichetaCasetei(gasit.raport)} />
                       : <Lipsa text="fără date încă" />}
                   </ul>
                 </section>

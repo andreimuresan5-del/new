@@ -33,6 +33,23 @@ for p in sorted((root/'dist').rglob('*')):
         add(str(p.relative_to(root/'dist')), p)
 for p in sorted((root/'api').rglob('*.ts')):
     add(str(p.relative_to(root)), p)
+
+# Fișierele din `src/` pe care le importă funcțiile din `api/`.
+#
+# `/api/agent/status` citește catalogul de casete și regula de învechire din
+# `src/features/cfo/`, nu o copie a lor: pragul din tablou și pragul raportat
+# agentului trebuie să fie același. Ca Vercel să le poată rezolva la build,
+# trebuie urcate. Niciunul nu are voie să importe React sau clientul Supabase —
+# `tsc -p tsconfig.api.json` cade dacă se întâmplă.
+IMPORTATE_DIN_SRC = [
+    'src/features/cfo/catalog.ts',
+    'src/features/cfo/invechire.ts',
+]
+for rel in IMPORTATE_DIN_SRC:
+    f = root/rel
+    if not f.is_file():
+        raise SystemExit(f'Lipsește {rel}, pe care îl importă o funcție din api/.')
+    add(rel, f)
 add('vercel.json', root/'vercel.json')
 
 # package.json pentru funcțiile din api/.

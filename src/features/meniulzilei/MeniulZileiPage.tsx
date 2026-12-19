@@ -6,6 +6,9 @@
 
 import { useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
+// Cele patru casete, în grila 2×2, fiecare cu titlul ei de secțiune.
+import { CASETE_MENIUL_ZILEI as GRILA } from '../cfo/catalog'
+import { etichetaCasetei } from '../cfo/invechire'
 import { DeDecis } from '../cfo/Casete'
 import { casetaProaspata, perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { GraficMz } from './GraficMz'
@@ -13,14 +16,6 @@ import {
   LOCATII_ALEGERE, PERIOADE_MZ, douaSaptamani, numeLocatie,
   useMeniulZilei, type AlegereLocatie, type PerioadaMz,
 } from './api'
-
-// Cele patru casete, în grila 2×2, fiecare cu titlul ei de secțiune.
-const GRILA: { titlu: string; id: string }[] = [
-  { titlu: 'Bani', id: 'mz-profit' },
-  { titlu: 'Zile', id: 'mz-zile' },
-  { titlu: 'Feluri', id: 'mz-feluri' },
-  { titlu: 'Din partea casei', id: 'mz-din-partea-casei' },
-]
 
 export function MeniulZileiPage() {
   const [params, setParams] = useSearchParams()
@@ -102,7 +97,8 @@ export function MeniulZileiPage() {
                   </div>
                   <ul className="mt-2.5">
                     {gasit
-                      ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup} />
+                      ? <CasetaMica c={gasit.c} peGrup={gasit.peGrup}
+                          invechit={etichetaCasetei(gasit.raport)} />
                       : <Lipsa text="fără date încă" />}
                   </ul>
                 </section>

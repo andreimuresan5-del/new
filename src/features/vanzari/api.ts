@@ -9,6 +9,7 @@ import { useMemo } from 'react'
 import type { Caseta, Report, Severity } from '../cfo/api'
 import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
+import { etichetaCasetei, invechireaZilei } from '../cfo/invechire'
 import {
   casetaProaspata, perioadaCasetei, rapoarteleLuniiCurente,
 } from '../cfo/caseteProaspete'
@@ -209,6 +210,9 @@ export function cifraLunii(
     verdict: bucati.join(' · '),
     light,
     sursa: `din vânzările zilnice, ${ziScurta(start)}–${ziScurta(ultimaZi)}`,
+    // Luna se adună din `revenue_net`, care e o cifră zilnică: dacă ultima zi
+    // cu vânzări e de alaltăieri, totalul lunii nu e „până azi".
+    invechit: invechireaZilei(ultimaZi, 'zilnic', ziDeAzi).eticheta,
     details_md: randuriDetaliu.join('\n')
       + (neegale ? '\n\nNumărul de zile cu date diferă între ferestre — diferența nu e pe aceeași bază.' : ''),
   }
@@ -257,6 +261,7 @@ export function useVanzari(perioada: Perioada, locatie: AlegereLocatie) {
           delta_label: c.delta_label ?? null,
           verdict: c.verdict, light: c.light, details_md: c.details_md,
           sursa: `din raportul ${perioada === 'ieri' ? 'zilnic' : 'săptămânal'} de ${perioadaCasetei(gasit.raport)}`,
+          invechit: etichetaCasetei(gasit.raport),
         }
       }
     }

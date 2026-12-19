@@ -12,10 +12,11 @@ import { Link } from 'react-router-dom'
 import { LOCATII, useAlerts, useRecommendations, useLatestDaily } from '../cfo/api'
 import { scurtRon } from '../cfo/Casete'
 import { ultima, useMetrici, useTinte, type Metrica, type Tinta } from '../metrici/api'
-import { METRICI_FOLOSITE } from '../taburi/config'
+import { CADENTA_METRIC, METRICI_ACASA } from '../cfo/catalog'
+import { invechireaZilei, ziDeAzi } from '../cfo/invechire'
 import { useFonduriProprii } from '../banci/api'
 import { CaseteFixe, DeFacutAzi, type CasetaFixa, type DeFacut } from './AcasaCasete'
-import { BreakEven, METRICI_BE } from './BreakEven'
+import { BreakEven } from './BreakEven'
 
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
@@ -37,6 +38,14 @@ function faraCostPersonal(tinte: Tinta[], locatii: number[]): number[] {
 
 function numeLocatii(ids: number[]): string {
   return ids.map((l) => LOCATII[l] ?? `locația ${l}`).join(' și ')
+}
+
+// Cât de veche e cifra care dă caseta. Ritmul vine din catalog, nu de aici:
+// un indicator săptămânal are alt prag decât unul zilnic, iar pragul nu se
+// scrie de două ori.
+function inv(zi: string | undefined, metric: string): string | null {
+  if (!zi) return null
+  return invechireaZilei(zi, CADENTA_METRIC[metric] ?? 'saptamanal', ziDeAzi()).eticheta
 }
 
 // ---------- cele șase ----------
@@ -68,6 +77,7 @@ function cashRunway(m: Metrica[]): CasetaFixa {
       { text: sapt ? `la ${zs(zi)}` : `din ${nr0.format(zile!.valoare)} zile, la ${zs(zi)}` },
     ],
     banda, to: '/indicator/cash_runway_weeks',
+    invechit: inv(zi, sapt ? 'cash_runway_weeks' : 'cash_runway_days'),
   }
 }
 
@@ -103,6 +113,7 @@ function ebitda(m: Metrica[], tinte: Tinta[]): CasetaFixa {
     cheie: 'ebitda', eticheta: 'EBITDA lunar',
     valoare: `${semn(grup.valoare)}${scurtRon(Math.abs(grup.valoare))} lei`,
     randuri, banda, to: '/indicator/ebitda_mtd',
+    invechit: inv(grup.zi, 'ebitda_mtd'),
   }
 }
 
@@ -135,6 +146,7 @@ function primeCost(m: Metrica[], tinte: Tinta[]): CasetaFixa {
   return {
     cheie: 'prime', eticheta: 'Prime cost', valoare: pct(grup.valoare),
     randuri, banda, to: '/indicator/prime_cost_pct',
+    invechit: inv(grup.zi, 'prime_cost_pct'),
   }
 }
 
@@ -177,7 +189,13 @@ function crestere(m: Metrica[]): CasetaFixa {
     randuri.unshift({ text: 'trend 4 săpt., fără an trecut', stare: banda })
   }
 
-  return { cheie: 'crestere', eticheta: 'Creștere', valoare, randuri, banda, to: '/indicator/revenue_yoy_pct' }
+  return {
+    cheie: 'crestere', eticheta: 'Creștere', valoare, randuri, banda,
+    to: '/indicator/revenue_yoy_pct',
+    invechit: grup
+      ? inv(grup.zi, 'revenue_yoy_pct')
+      : inv(trend[0]?.t?.zi, 'revenue_4w_trend_pct'),
+  }
 }
 
 function presiuneaDatoriilor(m: Metrica[], proprii: { valoare: number } | null): CasetaFixa {
@@ -214,6 +232,9 @@ function presiuneaDatoriilor(m: Metrica[], proprii: { valoare: number } | null):
   return {
     cheie: 'datorii', eticheta: 'Presiunea datoriilor', valoare: lei(total),
     randuri, banda, to: '/indicator/overdue_30plus',
+    // Cea mai veche dintre cele două: caseta le adună, deci e la zi doar dacă
+    // amândouă sunt.
+    invechit: inv(restante?.zi, 'overdue_30plus') ?? inv(scadente?.zi, 'debt_due_30d'),
   }
 }
 
@@ -235,13 +256,14 @@ function peOraLucrata(m: Metrica[]): CasetaFixa {
       ...(grup ? [] : [{ text: 'media locațiilor' }]),
     ],
     to: '/indicator/revenue_per_labour_hour',
+    invechit: inv((grup ?? peLocatii[0]?.v)?.zi, 'revenue_per_labour_hour'),
   }
 }
 
 // ---------- pagina ----------
 
 export function AcasaPage() {
-  const metrici = useMetrici([...METRICI_FOLOSITE, ...METRICI_BE])
+  const metrici = useMetrici(METRICI_ACASA)
   const tinte = useTinte()
   const proprii = useFonduriProprii()
   const alerte = useAlerts(true)

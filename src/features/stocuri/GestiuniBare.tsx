@@ -9,6 +9,7 @@
 // ținta în cifre, iar cele peste țintă poartă și cuvântul.
 
 import type { BaraGestiune } from './api'
+import { invechireaZilei, ziDeAzi } from '../cfo/invechire'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 
@@ -35,7 +36,12 @@ export function GestiuniBare({ bare }: { bare: BaraGestiune[] }) {
   const maxim = Math.max(...bare.map((b) => Math.max(b.zile, b.tinta, b.warn)))
   // Puțin aer la dreapta, ca bara cea mai lungă să nu se termine fix în margine.
   const scara = maxim * 1.08
-  const zi = bare[0].zi
+  // Cea mai veche zi dintre bare: destul ca una rămasă în urmă să fie spusă.
+  const zi = bare.map((b) => b.zi).sort()[0]
+  // Zilele de stoc se scriu zilnic (verificat: 14 zile din 14 în `cfo_metrics`),
+  // deci pragul e cel zilnic. Fără rândul ăsta, bare de acum o săptămână arată
+  // exact ca cele de azi-dimineață.
+  const invechit = invechireaZilei(zi, 'zilnic', ziDeAzi()).eticheta
 
   return (
     <div className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] p-4">
@@ -45,6 +51,11 @@ export function GestiuniBare({ bare }: { bare: BaraGestiune[] }) {
           la {zi.split('-').reverse().join('.')} · linia subțire e ținta
         </p>
       </div>
+      {invechit && (
+        <p className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--atentie-text)' }}>
+          {invechit}
+        </p>
+      )}
 
       <ul className="mt-3 space-y-2.5">
         {bare.map((b) => {

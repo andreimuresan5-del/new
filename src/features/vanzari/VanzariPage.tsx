@@ -9,6 +9,8 @@
 
 import { Link, useSearchParams } from 'react-router-dom'
 import { CasetaMica, CifraMarePe, Comutator, Lipsa } from '../cfo/bucati'
+import { SECTIUNI_VANZARI } from '../cfo/catalog'
+import { etichetaCasetei } from '../cfo/invechire'
 import type { Caseta as CasetaT } from '../cfo/api'
 import { casetaProaspata, perioadaCasetei, sursaRaportului } from '../cfo/caseteProaspete'
 import { azi } from '../metrici/api'
@@ -17,47 +19,6 @@ import {
   LOCATII_ALEGERE, PERIOADE, numeLocatie, serieOptSaptamani,
   tintaZilnica, useVanzari, type AlegereLocatie, type Perioada,
 } from './api'
-
-interface Sectiune {
-  titlu: string
-  casete: { id: string; seAduna?: boolean }[]
-  // Casetele `delivery-<locație>` din raportul zilnic: întârzieri și timpi de
-  // pregătire, nu lei. Nu se adună și n-au ce căuta sub Săptămâna sau Luna.
-  problemeLivrare?: boolean
-}
-
-// Până pe 14 dec 2026, prânz vs seară, top/flop și bar/bucătărie erau marcate
-// „doar săptămânal": lipsa lor la „Ieri" scria „vine în raportul de luni",
-// fiindcă se calculau pe o săptămână. Acum agentul le trimite zilnic, și
-// flash-ul la fel. Marcajul a dispărut: dacă lipsesc, lipsesc — „fără date
-// încă", ca oricare alta.
-const SECTIUNI: Sectiune[] = [
-  {
-    titlu: 'De ce',
-    casete: [
-      { id: 'vz-canale' },
-      { id: 'vz-volum-bon' },
-      { id: 'vz-pranz-seara' },
-    ],
-  },
-  {
-    titlu: 'Ce vindem',
-    casete: [
-      { id: 'vz-top-flop' },
-      { id: 'vz-bar-bucatarie' },
-    ],
-  },
-  {
-    titlu: 'Scurgeri',
-    casete: [
-      { id: 'vz-protocol' },
-      // În lei, deci grupul se poate compune din locații când agentul n-a
-      // trimis rândul pe grup.
-      { id: 'vz-delivery-net', seAduna: true },
-    ],
-    problemeLivrare: true,
-  },
-]
 
 export function VanzariPage() {
   const [params, setParams] = useSearchParams()
@@ -157,25 +118,40 @@ export function VanzariPage() {
             </p>
           )}
 
-          {SECTIUNI.map((s) => {
+          {SECTIUNI_VANZARI.map((s) => {
             const randuri = s.casete.map(({ id, seAduna }) => {
               // Numai din felul perioadei alese — un zilnic n-are voie să
               // apară sub „Săptămâna" — dar din cel mai recent raport de felul
               // acela care chiar o conține, nu dintr-unul ales o dată pe tab.
               const gasit = casetaProaspata(candidate, id, locatie)
+              // Caseta poate veni dintr-un raport mai vechi decât cel al
+              // secțiunii: titlul scrie „din raportul de ieri", dar casetele
+              // de dedesubt se caută fiecare pe cont propriu. Eticheta e pe
+              // casetă, nu pe secțiune, ca să arate CARE anume a rămas în urmă.
+              const invechit = gasit ? etichetaCasetei(gasit.raport) : null
               if (gasit && !(gasit.peGrup && locatie !== 'grup')) {
-                return <CasetaMica key={id} c={gasit.c} peGrup={false} />
+                return <CasetaMica key={id} c={gasit.c} peGrup={false} invechit={invechit} />
               }
               if (seAduna && locatie === 'grup') {
                 const adunat = adunatPeGrup(id)
-                if (adunat) return <CasetaMica key={id} c={adunat} peGrup={false} />
+                if (adunat) {
+                  return (
+                    <CasetaMica key={id} c={adunat} peGrup={false}
+                      invechit={raport ? etichetaCasetei(raport) : null} />
+                  )
+                }
               }
-              if (gasit) return <CasetaMica key={id} c={gasit.c} peGrup={gasit.peGrup} />
+              if (gasit) {
+                return <CasetaMica key={id} c={gasit.c} peGrup={gasit.peGrup} invechit={invechit} />
+              }
               return <Lipsa key={id} text="fără date încă" />
             })
             if (s.problemeLivrare) {
               for (const c of problemeLivrare) {
-                randuri.push(<CasetaMica key={c.id} c={c} peGrup={false} />)
+                randuri.push(
+                  <CasetaMica key={c.id} c={c} peGrup={false}
+                    invechit={raport ? etichetaCasetei(raport) : null} />,
+                )
               }
             }
             return (

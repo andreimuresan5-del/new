@@ -39,9 +39,9 @@ const LOCATII_ALEGERE: { cheie: AlegereLocatie; nume: string }[] = [
   { cheie: 2, nume: 'DR' },
 ]
 
-export const METRICI_BE = [
-  'be_result_mtd', 'be_result_day', 'be_revenue_day', 'be_revenue_month', 'be_fixed_month',
-]
+// Lista stă în `cfo/catalog.ts`, lângă celelalte, ca endpointul de stare să
+// raporteze exact ce cere pagina.
+export { METRICI_BE } from '../cfo/catalog'
 
 export interface StareBreakEven {
   rezultatLuna: number

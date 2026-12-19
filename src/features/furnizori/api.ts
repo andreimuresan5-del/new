@@ -5,6 +5,7 @@
 
 import { useMemo } from 'react'
 import type { Report } from '../cfo/api'
+import { CASETE_FURNIZORI } from '../cfo/catalog'
 import {
   casetaProaspata, caseteNecunoscute, type CasetaProaspata,
 } from '../cfo/caseteProaspete'
@@ -261,12 +262,9 @@ export function useFurnizori(azi: string) {
     const termene = ceaMaiNoua(toate, 'furnizori-termene-convenite')
       ?? ceaMaiNoua(toate, 'furnizori-termene')
 
-    const asezate = [
-      'furnizori', 'furnizori-stoc', 'furnizori-vechime', 'furnizori-harta',
-      'furnizori-termene-convenite', 'furnizori-termene',
-      'furnizori-cumparari', 'furnizori-cumparari-astur', 'furnizori-cumparari-dr',
-      'furnizori-top', 'furnizori-scadente', 'furnizori-plan',
-    ]
+    // Lista stă în `cfo/catalog.ts`, de unde o citește și `/api/agent/status`:
+    // ce așază pagina și ce cere agentului trebuie să fie același lucru.
+    const asezate = CASETE_FURNIZORI
 
     return {
       cifra: ceaMaiNoua(toate, 'furnizori'),

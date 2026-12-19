@@ -25,7 +25,7 @@ când ceva nu e în regulă și propui cel mult cinci lucruri de făcut. Tabloul
 calculează nimic singur în afară de soldul bancar și graficul de flux — **restul
 cifrelor vin de la tine**. Dacă nu trimiți, pagina rămâne goală.
 
-## 2. Cele trei adrese
+## 2. Cele patru adrese
 
 Toate cer antetul `Authorization: Bearer <AGENT_TOKEN>`. Tokenul e în Vercel →
 proiectul `astur-cp` → Settings → Environment Variables → `AGENT_TOKEN`. Nu-l
@@ -35,6 +35,7 @@ scrie în niciun fișier și nu-l trece prin chat.
 |--------|--------|---------|
 | GET | `https://astur-cp.vercel.app/api/agent/context` | ce trebuie să știi înainte să scrii |
 | GET | `https://astur-cp.vercel.app/api/agent/bank-transactions` | extrasul bancar, tranzacție cu tranzacție |
+| GET | `https://astur-cp.vercel.app/api/agent/status` | ce a ajuns în tablou din ce ai trimis |
 | POST | `https://astur-cp.vercel.app/api/agent/report` | raportul, indicatorii, alertele, recomandările |
 
 **Citește întâi `/context`. De fiecare dată.** Acolo sunt:
@@ -739,6 +740,46 @@ celelalte conturi își păstrează soldul.
 din aplicație, la Mai mult → Ținte, și ajung la tine în `current_targets`. Fără
 `labour_cost_total`, casetele de EBITDA și prime cost scriu „fără costul real
 al personalului".
+
+### `/api/agent/status` — ce a ajuns din ce ai trimis
+
+`GET`, același Bearer. **Numai citire.** Cheam-o după ce ai trimis raportul, și
+oricum o dată pe zi: e singurul fel în care afli dacă ce scrii chiar se vede.
+Până la ea scriai în orb — `saved.cards: 40` spune că s-au salvat 40 de casete,
+nu că aplicația le arată pe toate.
+
+Ce întoarce:
+
+| câmp | ce e |
+|------|------|
+| `reports` | pe fiecare fel (`daily`, `weekly`, `monthly`, `adhoc`): câte sunt în fereastră și ultimele 7, cu perioada, ora scrierii, câte casete au și de câte zile sunt |
+| `cards` | **fiecare id de casetă pe care îl caută aplicația**, cu `found`, din ce raport vine, din ce zi, pe ce locații, și dacă e `stale` |
+| `cards[].by_kind` | aceeași casetă, pe feluri de raport: `daily`, `weekly`, `monthly`. Contează — vezi mai jos |
+| `cards[].where` | unde se vede pe ecran, scris pentru om: „Vânzări, Scurgeri" |
+| `cards[].optional` | caseta nu e cerută în fiecare raport; lipsa ei nu e o problemă |
+| `unplaced` | **casetele pe care le-ai trimis și nicio pagină nu le așază.** Cu `shown_at_end`: la Furnizori și Bănci se văd totuși la coadă, în restul taburilor nu se văd deloc |
+| `metrics` | fiecare metric citit de Acasă, pe fiecare `location_id`: ultima zi cu valoare, valoarea, vechimea, ritmul și `stale` |
+| `never_received` | ce așteaptă aplicația și n-a primit niciodată — casete și metrici. Separat, `metrics_abandoned`: scriși cândva, dar nu în ultimele 120 de zile |
+| `summary` | cifrele de mai sus numărate, pentru o privire scurtă |
+
+**`by_kind` e partea care nu se ghicește.** Taburile Vânzări și Meniul zilei au
+comutator de perioadă, iar „Ieri" caută DOAR în rapoartele zilnice. O casetă pe
+care o trimiți numai în săptămânal apare ca `found: true`, dar la „Ieri" omul
+vede „fără date încă". Dacă `by_kind.daily` e `null` și caseta ar trebui să fie
+și acolo, trimite-o și în zilnic.
+
+**Pragurile de învechire** sunt în răspuns, în `thresholds_days`, și sunt
+aceleași cu cele din interfață — nu o copie, același fișier: o casetă marcată
+`stale: true` aici scrie pe ecran, sub cifră, „învechit, ultima actualizare
+dd.mm", cu galben. Zilnic: peste 2 zile. Săptămânal: peste 9. Luna în curs:
+peste 2, fiindcă o trimiți zilnic. Un raport încheiat (luna trecută, o fereastră
+oarecare) nu se învechește niciodată — e ultimul cuvânt despre perioada aia.
+
+**Ce faci cu răspunsul.** `never_received` și `unplaced` cu
+`shown_at_end: false` sunt de reparat, nu de notat: în primul caz pagina stă
+goală, în al doilea munca ta nu se vede nicăieri. Dacă o casetă din `unplaced`
+chiar trebuie să existe, spune-i lui Andrei — se adaugă în catalog (fișierul
+`src/features/cfo/catalog.ts`) și de atunci își are locul ei.
 
 ### Dacă payload-ul e greșit
 
