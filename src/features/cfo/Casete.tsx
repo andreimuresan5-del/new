@@ -13,6 +13,7 @@ import { useState } from 'react'
 import { Markdown } from './Markdown'
 import type { Caseta as CasetaT, Intrebare, Severity } from './api'
 import { LOCATII, useRaspunsuri, useRaspundeLaIntrebare } from './api'
+import { mesajEroare, textRaspuns } from './raspunsuri'
 
 const nr0 = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 })
 const nr1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -221,10 +222,18 @@ function Rand({
       )}
       {buton('approved', 'Da')}
       {buton('rejected', 'Nu')}
-      {dat && (
-        <span className="w-full text-xs text-[var(--text-3)]">
-          {dat.decision === 'approved' ? 'Da' : 'Nu'} · {dat.decided_by}
+      {raspunde.isPending && (
+        <span className="w-full text-xs text-[var(--text-3)]">se salvează…</span>
+      )}
+      {/* Eroarea are loc pe ecran. Până pe 19 dec 2026 nu avea, iar un upsert
+          refuzat de Postgres arăta exact ca un buton neapăsat. */}
+      {raspunde.isError && (
+        <span className="w-full text-xs font-semibold" style={{ color: 'var(--grav-text)' }}>
+          {mesajEroare(raspunde.error)}
         </span>
+      )}
+      {dat && !raspunde.isPending && !raspunde.isError && (
+        <span className="w-full text-xs text-[var(--text-3)]">{textRaspuns(dat)}</span>
       )}
     </li>
   )

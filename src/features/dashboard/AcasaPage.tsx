@@ -287,16 +287,22 @@ export function AcasaPage() {
   const deDecis = (recomandari.data ?? []).filter((r) => r.status === 'proposed')
   const intrebari = raport.data?.decisions ?? []
 
+  // Toate duc la Decizii: acolo sunt butoanele. Rândurile de aici n-au avut
+  // niciodată, iar un click pe o întrebare nu făcea nimic.
   const toate: DeFacut[] = [
-    ...rosii.map((a) => ({ cheie: `a-${a.id}`, nivel: 'red' as const, titlu: a.title, detaliu: a.message })),
+    ...rosii.map((a) => ({
+      cheie: `a-${a.id}`, nivel: 'red' as const, titlu: a.title, detaliu: a.message,
+      to: '/decizii',
+    })),
     ...deDecis.map((r) => ({
       cheie: `r-${r.id}`, nivel: 'yellow' as const, titlu: r.decision_needed || r.title,
+      to: '/decizii',
       detaliu: r.impact_ron_month
         ? `așteaptă răspunsul vostru · ${scurtRon(r.impact_ron_month)} lei/lună`
         : 'așteaptă răspunsul vostru',
     })),
     ...intrebari.map((i) => ({
-      cheie: `i-${i.id}`, nivel: 'yellow' as const, titlu: i.question,
+      cheie: `i-${i.id}`, nivel: 'yellow' as const, titlu: i.question, to: '/decizii',
       detaliu: i.impact_ron
         ? `așteaptă răspunsul vostru · ${scurtRon(i.impact_ron)} lei`
         : 'așteaptă răspunsul vostru',

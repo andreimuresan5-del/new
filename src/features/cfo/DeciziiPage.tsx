@@ -12,6 +12,7 @@ import {
 } from './api'
 import { scurtRon } from './Casete'
 import { Bec, Gol, ziua } from './ui'
+import { mesajEroare, textRaspuns } from './raspunsuri'
 
 function Buton({
   text, onClick, ales, pending, ton = 'normal',
@@ -38,10 +39,12 @@ function Buton({
 }
 
 function Cadru({
-  nivel, titlu, detaliu, suma, locatie, copii,
+  nivel, titlu, detaliu, suma, locatie, copii, eroare,
 }: {
   nivel: Severity; titlu: string; detaliu?: string | null
   suma?: string | null; locatie?: number | null; copii: React.ReactNode
+  // Ce n-a mers la ultima apăsare. Scris sub butoane, nu înghițit.
+  eroare?: string | null
 }) {
   return (
     <li className="rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5">
@@ -56,6 +59,11 @@ function Cadru({
         </div>
       </div>
       <div className="mt-2.5 flex flex-wrap gap-2 pl-[22px]">{copii}</div>
+      {eroare && (
+        <p className="mt-2 pl-[22px] text-xs font-semibold" style={{ color: 'var(--grav-text)' }}>
+          {eroare}
+        </p>
+      )}
     </li>
   )
 }
@@ -104,7 +112,14 @@ export function DeciziiPage() {
                   nivel="yellow"
                   titlu={i.question}
                   suma={i.impact_ron ? `${scurtRon(i.impact_ron)} lei` : null}
-                  detaliu={dat ? `${dat.decision === 'approved' ? 'Da' : 'Nu'} · ${dat.decided_by}` : null}
+                  detaliu={dat ? textRaspuns(dat) : null}
+                  eroare={
+                    raspunde.isError && raspunde.variables?.intrebare.id === i.id
+                      ? mesajEroare(raspunde.error)
+                      : raspunde.isPending && raspunde.variables?.intrebare.id === i.id
+                        ? 'se salvează…'
+                        : null
+                  }
                   copii={
                     <>
                       <Buton

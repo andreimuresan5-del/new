@@ -217,7 +217,15 @@ export function useRaspundeLaIntrebare() {
     }) => {
       // Upsert, nu insert: dacă se răzgândesc, se schimbă răspunsul. Două
       // decizii contrare pe aceeași întrebare ar minți agentul la /context.
-      const { error } = await supabase.from('cfo_decisions').upsert({
+      //
+      // `onConflict` cere un index unic NEPARȚIAL pe (report_id, question_id).
+      // Până pe 19 dec 2026 indexul era parțial (`where question_id is not
+      // null`), Postgres nu-l putea deduce, și fiecare apăsare cădea cu 42P10.
+      // Vezi migrarea 20261219000001.
+      //
+      // `.select()` la coadă: fără el nu se vede ce s-a scris, iar un upsert
+      // care n-a atins niciun rând ar trece drept reușit.
+      const { data, error } = await supabase.from('cfo_decisions').upsert({
         report_id: input.reportId,
         question_id: input.intrebare.id,
         question: input.intrebare.question,
@@ -225,10 +233,19 @@ export function useRaspundeLaIntrebare() {
         decided_by: cine,
         decision: input.raspuns,
       }, { onConflict: 'report_id,question_id' })
+        .select('question_id, decision, decided_by, created_at')
       if (error) throw error
+      if (!data?.length) {
+        // RLS care lasă scrierea dar nu și cititul ar da exact asta. Mai bine o
+        // eroare pe ecran decât un buton care pare salvat și nu e.
+        throw new Error('Scrierea n-a întors niciun rând — răspunsul nu s-a salvat.')
+      }
+      return data[0] as RaspunsIntrebare
     },
-    onSuccess: (_d, input) => {
-      void queryClient.invalidateQueries({ queryKey: ['cfo_decisions', 'raport', input.reportId] })
+    onSuccess: () => {
+      // Tot prefixul, nu doar raportul: istoricul din Decizii și numărul de pe
+      // „Decizii" din bara de jos citesc alte chei din aceeași familie.
+      void queryClient.invalidateQueries({ queryKey: ['cfo_decisions'] })
     },
   })
 }

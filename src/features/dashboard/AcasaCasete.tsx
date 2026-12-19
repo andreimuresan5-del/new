@@ -108,6 +108,10 @@ export interface DeFacut {
   nivel: Severity
   titlu: string
   detaliu?: string
+  // Unde se răspunde. Rândurile de aici nu au butoane — până pe 19 dec 2026
+  // nici nu duceau undeva, așa că un click pe o întrebare nu făcea nimic și
+  // părea că butonul „Da" e stricat. Acum rândul e un link către Decizii.
+  to?: string
 }
 
 // Ce cere o reacție azi: alertele roșii deschise și deciziile fără răspuns.
@@ -138,24 +142,35 @@ export function DeFacutAzi({
         De făcut azi
       </h2>
       <ul className="mt-2.5 space-y-2">
-        {randuri.map((r) => (
-          <li
-            key={r.cheie}
-            className="flex items-start gap-3 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5"
-          >
-            <span
-              aria-hidden
-              className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ background: BANDA[r.nivel] }}
-            />
-            <span className="min-w-0">
-              <span className="block text-sm">{r.titlu}</span>
-              {r.detaliu && (
-                <span className="mt-0.5 block text-sm text-[var(--text-2)]">{r.detaliu}</span>
-              )}
-            </span>
-          </li>
-        ))}
+        {randuri.map((r) => {
+          const continut = (
+            <>
+              <span
+                aria-hidden
+                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ background: BANDA[r.nivel] }}
+              />
+              <span className="min-w-0">
+                <span className="block text-sm">{r.titlu}</span>
+                {r.detaliu && (
+                  <span className="mt-0.5 block text-sm text-[var(--text-2)]">{r.detaliu}</span>
+                )}
+              </span>
+            </>
+          )
+          const clase = 'flex items-start gap-3 rounded-[14px] border border-[var(--linie)] bg-[var(--card)] px-4 py-3.5'
+          return (
+            <li key={r.cheie}>
+              {r.to
+                ? (
+                  <Link to={r.to} className={`${clase} transition-colors hover:border-[var(--linie-tare)]`}>
+                    {continut}
+                  </Link>
+                )
+                : <div className={clase}>{continut}</div>}
+            </li>
+          )
+        })}
       </ul>
       {total > randuri.length && (
         <p className="mt-2.5 text-sm text-[var(--text-2)]">
