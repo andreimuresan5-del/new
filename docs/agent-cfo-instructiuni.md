@@ -759,7 +759,7 @@ Ce întoarce:
 | `cards[].optional` | caseta nu e cerută în fiecare raport; lipsa ei nu e o problemă |
 | `unplaced` | **casetele pe care le-ai trimis și nicio pagină nu le așază.** Cu `shown_at_end`: la Furnizori și Bănci se văd totuși la coadă, în restul taburilor nu se văd deloc |
 | `metrics` | fiecare metric citit de Acasă, pe fiecare `location_id`: ultima zi cu valoare, valoarea, vechimea, ritmul și `stale` |
-| `never_received` | ce așteaptă aplicația și n-a primit niciodată — casete și metrici. Separat, `metrics_abandoned`: scriși cândva, dar nu în ultimele 120 de zile |
+| `never_received` | ce așteaptă aplicația și n-a primit niciodată — casete și metrici. Separat: `metrics_optional`, metrici de care aplicația se descurcă și fără (nu sunt de reparat), și `metrics_abandoned`, scriși cândva dar nu în ultimele 120 de zile |
 | `summary` | cifrele de mai sus numărate, pentru o privire scurtă |
 
 **`by_kind` e partea care nu se ghicește.** Taburile Vânzări și Meniul zilei au
@@ -775,11 +775,24 @@ dd.mm", cu galben. Zilnic: peste 2 zile. Săptămânal: peste 9. Luna în curs:
 peste 2, fiindcă o trimiți zilnic. Un raport încheiat (luna trecută, o fereastră
 oarecare) nu se învechește niciodată — e ultimul cuvânt despre perioada aia.
 
-**Ce faci cu răspunsul.** `never_received` și `unplaced` cu
+**Ce faci cu răspunsul.** `never_received.metrics` și `unplaced` cu
 `shown_at_end: false` sunt de reparat, nu de notat: în primul caz pagina stă
 goală, în al doilea munca ta nu se vede nicăieri. Dacă o casetă din `unplaced`
-chiar trebuie să existe, spune-i lui Andrei — se adaugă în catalog (fișierul
-`src/features/cfo/catalog.ts`) și de atunci își are locul ei.
+chiar trebuie să aibă locul ei pe ecran, spune-i lui Andrei — se adaugă în
+catalog (fișierul `src/features/cfo/catalog.ts`).
+
+Din 19 dec 2026, **toate taburile cu casete de la tine au coada „Restul
+casetelor trimise"** în afară de Meniul zilei: Vânzări și Stocuri au primit-o
+atunci, fiindcă `delivery-luna`, `costuri-fixe`, `previziune-iarna` și
+`stocuri-saptamana-astur` erau trimise de săptămâni și nu se vedeau nicăieri.
+Deci o casetă nouă nu se mai pierde — dar coada e locul unde ajunge ce n-are
+loc anume, nu o așezare bună: casetele care contează merită un loc al lor.
+
+**Două metrici s-au scos din ce ți se cere**, tot atunci: `runway_days`, pe care
+nu-l citea nicio casetă, și `cash_runway_days`, care a rămas doar opțional —
+caseta de Cash runway de pe Acasă îl acceptă ca unitate alternativă la
+`cash_runway_weeks` și împarte la 7, dar cât timp trimiți săptămânile, zilele
+n-au ce adăuga.
 
 ### Dacă payload-ul e greșit
 

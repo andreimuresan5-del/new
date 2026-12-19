@@ -91,11 +91,12 @@ export default async function handler(req: Req, res: Res) {
   // margine de timp: altfel un metric scris o dată, acum cinci luni, ar fi
   // raportat ca „niciodată", ceea ce e altceva și cere altă reparație.
   const vechi = new Map<string, string>()
-  if (stare.fara.length) {
+  const deCautat = [...stare.fara, ...stare.faraOptionali]
+  if (deCautat.length) {
     const { data } = await db
       .from('cfo_metrics')
       .select('metric, day')
-      .in('metric', stare.fara)
+      .in('metric', deCautat)
       .order('day', { ascending: false })
       .limit(5000)
     for (const m of (data ?? []) as { metric: string; day: string }[]) {
@@ -107,6 +108,8 @@ export default async function handler(req: Req, res: Res) {
     cards: stare.cards.filter((c) => !c.found)
       .map((c) => ({ tab: c.tab, id: c.id, where: c.where, optional: c.optional })),
     metrics: stare.fara.filter((m) => !vechi.has(m)),
+    // Ceruți de cod, dar aplicația se descurcă și fără ei: nu sunt de reparat.
+    metrics_optional: stare.faraOptionali.filter((m) => !vechi.has(m)),
     // Scriși cândva, dar nu în ultimele 120 de zile. Nu e același lucru.
     metrics_abandoned: [...vechi.entries()].map(([metric, day]) => ({
       metric, last_day: day, age_days: zileVechime(day, azi),

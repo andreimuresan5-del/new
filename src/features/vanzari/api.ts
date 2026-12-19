@@ -11,7 +11,10 @@ import type { CifraMare } from '../cfo/bucati'
 import { useReports } from '../cfo/api'
 import { etichetaCasetei, invechireaZilei } from '../cfo/invechire'
 import {
-  casetaProaspata, perioadaCasetei, rapoarteleLuniiCurente,
+  CASETE_LIVRARE, CIFRE_VANZARI, SECTIUNI_VANZARI, cuSufixe,
+} from '../cfo/catalog'
+import {
+  casetaProaspata, caseteNecunoscute, perioadaCasetei, rapoarteleLuniiCurente,
 } from '../cfo/caseteProaspete'
 import {
   azi, cuZile, inceputDeLuna, locatiiCuDate, tintaCurenta, useMetrici, useTinte,
@@ -266,8 +269,20 @@ export function useVanzari(perioada: Perioada, locatie: AlegereLocatie) {
       }
     }
 
+    // Tot ce mai trimite agentul pe tabul ăsta și pagina n-așază anume. Se
+    // caută în TOATE rapoartele, nu doar în cele ale perioadei alese: casetele
+    // de previziune (`previziune-iarna`, `costuri-fixe`, `delivery-luna`) vin
+    // într-un `adhoc` pe toată luna, care nu e nici zilnic, nici săptămânal,
+    // nici raportul lunii în curs — deci n-ar încăpea în nicio perioadă și nu
+    // s-ar vedea niciodată. Fiecare își poartă perioada scrisă sub ea.
+    const asezate = [
+      ...cuSufixe([...CIFRE_VANZARI, ...SECTIUNI_VANZARI.flatMap((x) => x.casete.map((c) => c.id))]),
+      ...CASETE_LIVRARE,
+    ]
+
     return {
       toate, candidate, raport, zilnic, saptamanal, cifra,
+      altele: caseteNecunoscute(toate, 'vanzari', asezate),
       metrici: metrici.data ?? [],
       tinte: tinte.data ?? [],
       seIncarca: rapoarte.isLoading || metrici.isLoading || tinte.isLoading,

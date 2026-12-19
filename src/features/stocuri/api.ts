@@ -6,7 +6,8 @@
 
 import { useMemo } from 'react'
 import { useReports } from '../cfo/api'
-import { casetaProaspata } from '../cfo/caseteProaspete'
+import { casetaProaspata, caseteNecunoscute } from '../cfo/caseteProaspete'
+import { CASETE_STOCURI, CIFRA_STOCURI, cuSufixe } from '../cfo/catalog'
 import { tintaCurenta, useMetrici, useTinte, ultima, type Metrica, type Tinta } from '../metrici/api'
 
 export type { AlegereLocatie } from '../cfo/caseteProaspete'
@@ -150,10 +151,15 @@ export function useStocuri(locatie: AlegereLocatie) {
 
   return useMemo(() => {
     const toate = rapoarte.data ?? []
-    const cifra = casetaProaspata(toate, 'stocuri-gestiuni', locatie)
+    const cifra = casetaProaspata(toate, CIFRA_STOCURI, locatie)
+    // Tot ce mai trimite agentul pe tabul ăsta și pagina n-așază anume. Până pe
+    // 19 dec 2026 nu exista coada asta, iar `stocuri-saptamana-astur` — trimisă
+    // în fiecare raport săptămânal — nu se vedea nicăieri.
+    const asezate = cuSufixe([CIFRA_STOCURI, ...CASETE_STOCURI.map((c) => c.id)])
     return {
       toate,
       cifra,
+      altele: caseteNecunoscute(toate, 'stocuri', asezate),
       bare: gestiuni(metrici.data ?? [], tinte.data ?? [], locatie),
       saptamani: saptamaniStoc(metrici.data ?? [], locatie),
       seIncarca: rapoarte.isLoading || metrici.isLoading || tinte.isLoading,

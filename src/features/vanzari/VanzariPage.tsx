@@ -32,7 +32,7 @@ export function VanzariPage() {
     setParams(noi, { replace: true })
   }
 
-  const { candidate, raport, zilnic, cifra, metrici, tinte, seIncarca } = useVanzari(perioada, locatie)
+  const { candidate, raport, zilnic, cifra, metrici, tinte, altele, seIncarca } = useVanzari(perioada, locatie)
   const nume = numeLocatie(locatie)
 
   const { zile, notaAnTrecut } = serieOptSaptamani(metrici, locatie)
@@ -168,6 +168,24 @@ export function VanzariPage() {
               </section>
             )
           })}
+
+          {/* Orice casetă de vânzări pe care pagina n-o așază anume. Fără
+              secțiunea asta, casetele de previziune trimise într-un raport pe
+              toată luna nu se vedeau nicăieri. Nu ține de comutatorul de
+              perioadă — de-asta fiecare își scrie perioada ei. */}
+          {altele.length > 0 && (
+            <section className="mt-7">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Restul casetelor trimise
+              </h2>
+              <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {altele.map((x) => (
+                  <CasetaMica key={x.c.id} c={x.c} peGrup={false}
+                    invechit={etichetaCasetei(x.raport)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>

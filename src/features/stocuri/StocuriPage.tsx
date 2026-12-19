@@ -26,7 +26,7 @@ export function StocuriPage() {
     setParams(noi, { replace: true })
   }
 
-  const { toate, cifra, bare, saptamani, seIncarca } = useStocuri(locatie)
+  const { toate, cifra, bare, saptamani, altele, seIncarca } = useStocuri(locatie)
   const nume = numeLocatie(locatie)
 
   return (
@@ -101,6 +101,25 @@ export function StocuriPage() {
               <GraficStoc saptamani={saptamani} numeLocatie={nume} />
             </div>
           </section>
+
+          {/* Orice casetă de stocuri pe care pagina n-o așază anume. Fără
+              secțiunea asta, o casetă trimisă de agent se pierde în tăcere:
+              `stocuri-saptamana-astur` venea în fiecare raport săptămânal și nu
+              se vedea nicăieri. Fiecare își poartă perioada, fiindcă aici
+              ajung casete din rapoarte de ritmuri diferite. */}
+          {altele.length > 0 && (
+            <section className="mt-7">
+              <h2 className="text-[13px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                Restul casetelor trimise
+              </h2>
+              <ul className="mt-2.5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {altele.map((x) => (
+                  <CasetaMica key={x.c.id} c={x.c} peGrup={false}
+                    invechit={etichetaCasetei(x.raport)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>

@@ -110,6 +110,14 @@ export const CASETE_FURNIZORI = [
   'furnizori-top', 'furnizori-scadente', 'furnizori-plan',
 ]
 
+// Un id și variantele lui pe locație. Casetele se scriu ori cu `location_id`,
+// ori cu sufix în id (`food-cost-astur`), iar lista de „ce așază pagina"
+// trebuie să le cuprindă pe amândouă — altfel varianta pe locație apare la
+// coadă, ca necunoscută, lângă cea pe care pagina tocmai a desenat-o.
+export function cuSufixe(ids: string[]): string[] {
+  return ids.flatMap((id) => [id, `${id}-astur`, `${id}-dr`])
+}
+
 // ---------- totul la un loc, pentru endpoint ----------
 
 export interface CasetaAsteptata {
@@ -157,7 +165,10 @@ export const CASETE_ASTEPTATE: CasetaAsteptata[] = [
 // listei care se poate depărta de ea.
 export const METRICI_TABLOU = [
   'revenue_net', 'cash_balance', 'cash_on_hand', 'advances_balance',
-  'overdue_payables', 'food_cost_real', 'runway_days', 'orders', 'avg_check',
+  // `runway_days` a ieșit pe 19 dec 2026: nicio casetă nu-l citea. Rămâne în
+  // dicționarul de chei din instrucțiuni (se poate trimite ca `kpi`), dar nu
+  // se mai cere ca serie.
+  'overdue_payables', 'food_cost_real', 'orders', 'avg_check',
   'delivery_share', 'house_comps', 'purchases_to_sales',
   'revenue_week', 'orders_week',
   // indicatorii de pe Acasă
@@ -178,6 +189,16 @@ export const METRICI_BE = [
 
 /** Tot ce cere pagina Acasă, în ordinea în care se încarcă. */
 export const METRICI_ACASA = [...METRICI_TABLOU, ...METRICI_BE]
+
+// Metrici pe care aplicația îi citește, dar se descurcă fără ei: lipsa lor nu e
+// o problemă de raportat.
+//
+// `cash_runway_days` e același lucru ca `cash_runway_weeks`, în altă unitate.
+// Caseta de pe Acasă le acceptă pe amândouă și împarte zilele la 7, tocmai ca
+// să nu rămână goală din cauza unității. Cât timp vine săptămâna, zilele n-au
+// ce adăuga — dar citirea rămâne, ca o casetă să nu dispară dacă agentul
+// schimbă vreodată unitatea.
+export const METRICI_OPTIONALI = ['cash_runway_days']
 
 // Ritmul fiecărui metric, pentru pragul de învechire.
 //

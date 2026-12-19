@@ -153,8 +153,10 @@ e('caseta lipsă e însemnată', caseta('mz-total').never_received, true)
 console.log('neașezate')
 const nepusa = (id: string) => s.unplaced.find((u) => u.id === id)
 e('previziunea apare ca neașezată', !!nepusa('previziune-iarna'), true)
-e('și nu se vede nicăieri (tabul Vânzări n-are coadă)',
-  nepusa('previziune-iarna')!.shown_at_end, false)
+// Vânzări și Stocuri au primit coada pe 19 dec 2026, ca Furnizori și Bănci:
+// până atunci casetele astea erau trimise și nu se vedeau nicăieri.
+e('la Vânzări se vede la coadă', nepusa('previziune-iarna')!.shown_at_end, true)
+e('la Stocuri se vede la coadă', nepusa('stocuri-saptamana-astur')!.shown_at_end, true)
 e('la Bănci se vede la coadă', nepusa('plan-cash-3-luni')!.shown_at_end, true)
 e('sufixul se pliază și aici', nepusa('stocuri-saptamana-astur')!.id, 'stocuri-saptamana-astur')
 e('tabul citit din casetă', nepusa('stocuri-saptamana-astur')!.tab, 'stocuri')
@@ -175,6 +177,14 @@ e('ebitda la 6 zile, săptămânal → încă bun', met('ebitda_mtd', null).stal
 e('costurile fixe sunt lunare, 18 zile → bun', met('be_fixed_month', null).stale, false)
 e('metricul necerut nu apare', s.metrics.find((m) => m.metric === 'cash_on_hand'), undefined)
 e('ce n-a venit niciodată', s.fara, ['revenue_per_labour_hour'])
+// `cash_runway_days` e același lucru ca `cash_runway_weeks`, în altă unitate:
+// lipsa lui nu e de raportat ca problemă.
+e('opționalii stau separat', compuneStarea({
+  rapoarte, metrici, ceruti: [...ceruti, 'cash_runway_days'], azi: AZI,
+}).faraOptionali, ['cash_runway_days'])
+e('și nu intră în lista de reparat', compuneStarea({
+  rapoarte, metrici, ceruti: [...ceruti, 'cash_runway_days'], azi: AZI,
+}).fara, ['revenue_per_labour_hour'])
 
 // ---------- ajutoarele ----------
 

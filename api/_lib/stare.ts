@@ -6,7 +6,7 @@
 // `scripts/verifica_stare.ts` — tiparele de acolo sunt cele reale din bază.
 
 import {
-  CASETE_ASTEPTATE, CADENTA_METRIC, type TabCaseta,
+  CASETE_ASTEPTATE, CADENTA_METRIC, METRICI_OPTIONALI, type TabCaseta,
 } from '../../src/features/cfo/catalog'
 import {
   cadentaRaportului, invechirea, invechireaZilei, zileVechime,
@@ -65,9 +65,11 @@ export function numeLocatie(l: number | null | undefined): string {
   return 'grup'
 }
 
-// Taburile care arată la coadă ce nu cunosc (`caseteNecunoscute`). În celelalte,
-// o casetă neașezată chiar nu se vede nicăieri.
-const CU_COADA = new Set<TabCaseta>(['furnizori', 'banci'])
+// Taburile care arată la coadă ce nu cunosc (`caseteNecunoscute`), la secțiunea
+// „Restul casetelor trimise". În celelalte, o casetă neașezată chiar nu se vede
+// nicăieri. Vânzări și Stocuri au primit coada pe 19 dec 2026; Meniul zilei
+// încă n-are una, fiindcă n-a primit niciodată o casetă `mz-` neașezată.
+const CU_COADA = new Set<TabCaseta>(['furnizori', 'banci', 'vanzari', 'stocuri'])
 
 // Cât în urmă se uită. 120 de zile acoperă patru luni de rapoarte: destul ca
 // „niciodată" să însemne într-adevăr niciodată pentru ritmul ăsta de lucru, și
@@ -216,6 +218,7 @@ export function compuneStarea(intrare: Intrare) {
         metric: m.metric,
         location_id: m.location_id,
         location: numeLocatie(m.location_id),
+        optional: METRICI_OPTIONALI.includes(m.metric),
         last_day: m.day,
         value: Number(m.value),
         age_days: v.zile,
@@ -228,15 +231,20 @@ export function compuneStarea(intrare: Intrare) {
       ? String(a.location_id ?? 0).localeCompare(String(b.location_id ?? 0))
       : a.metric.localeCompare(b.metric))
 
-  const fara = ceruti.filter((m) => !vazuti.has(m))
+  // Lipsa se desparte: ce trebuie reparat de ce e doar de știut.
+  const lipsesc = ceruti.filter((m) => !vazuti.has(m))
+  const fara = lipsesc.filter((m) => !METRICI_OPTIONALI.includes(m))
+  const faraOptionali = lipsesc.filter((m) => METRICI_OPTIONALI.includes(m))
 
   return {
     reports,
     cards,
     unplaced,
     metrics,
-    /** Metricii fără niciun rând în fereastră — cine cheamă îi caută mai adânc. */
+    /** Metricii ceruți fără niciun rând în fereastră. */
     fara,
+    /** La fel, dar din cei de care aplicația se descurcă și fără. */
+    faraOptionali,
   }
 }
 
